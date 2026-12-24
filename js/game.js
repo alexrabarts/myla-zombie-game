@@ -47,13 +47,13 @@ const ZONES = [[980, 1450, 4], [1620, 3040, 16], [3180, 4460, 19], [4620, 5960, 
 const ZOMBIES = []; { const r = rng(77); for (const [a, b, n] of ZONES) for (let i = 0; i < n; i++) ZOMBIES.push({ x: a + (b - a) * (i + .3 + r() * .4) / n, kind: ZOMBIES.length < 5 ? 'plain' : r() < .16 ? 'big' : r() < .26 ? 'quick' : 'plain' }); ZOMBIES.push({ x: 6200, kind: 'king' }); }
 
 /* ---------- state ---------- */
-const KEY = 'zombie-mansion-save-v2';
+const KEY = 'zombie-apocalypse-saves', OLD_KEY = 'zombie-mansion-save-v2', SET_KEY = 'zombie-apocalypse-settings', MAX_SAVES = 6;
 let mode = 'title', time = 0, muted = false, hudCache = {}, flash = 0, dawn = 0, lucky = false;
 const keys = {}, cam = { x: HOME, y: 0, z: 1 };
 let look = { ...makeLook(6, true), hat: 'none' }, heroName = '', petPick = 'bunny';
 let G = newGame();
 function newGame(s = {}) {
-  const g = { coins: 0, house: 1, ups: { power: 0, hearts: 0, shoes: 0, pet: 0 }, own: ['fist'], weapon: 'fist', beaten: [], saved: [], pet: petPick, name: heroName || 'You', look: { ...look }, told: {}, ...s };
+  const g = { id: `${Date.now()}-${floor(Math.random() * 1e6)}`, coins: 0, house: 1, ups: { power: 0, hearts: 0, shoes: 0, pet: 0 }, own: ['fist'], weapon: 'fist', beaten: [], saved: [], pet: petPick, name: heroName || 'You', look: { ...look }, told: {}, ...s };
   g.hero = { x: HOME + 190, y: 0, vx: 0, vy: 0, face: 1, w: 28, h: 88, hp: 5 + g.ups.hearts, inv: 0, atk: 0, cd: 0, ph: 0, ground: true, down: 0, safe: [HOME + 190, 0] };
   g.petE = { x: HOME + 130, y: 0, face: 1, hp: s.petHp ?? PET_LIVES, inv: 0, atk: 0, cd: 0, ph: 0, sp: 0 };
   g.people = PEOPLE.map(p => ({ ...p, x: p.hx, y: p.hy, face: -1, ph: p.id, sp: 0, state: g.saved.includes(p.id) ? 'follow' : 'hiding' }));
@@ -66,6 +66,7 @@ function makeZombie({ x, kind }, id) {
   if (kind !== 'king') K[0] = Math.round(K[0] * (x < 1500 ? .75 : x < 3100 ? 1.5 : x < 4520 ? 2.8 : 4.4));
   return { id, kind, x, hx: x, y: 0, vx: 0, vy: 0, w: 32, h: 88, hp: K[0], max: K[0], speed: K[1], size: K[2], face: -1, state: 'walk', t: 0, rest: 0, ph: id * 2, flash: 0, wander: id % 2 ? 1 : -1, look: zombieLook(id, kind === 'king'), seed: id * 1.7 };
 }
+let touchOn = false; const stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 };
 const maxHp = () => 5 + G.ups.hearts, left = () => G.zombies.filter(z => z.state !== 'ko').length, winding = () => G.zombies.filter(z => z.state === 'wind').length, playing = () => !['title', 'create'].includes(mode);
 const following = () => G.people.filter(p => p.state === 'follow');
 
@@ -76,7 +77,9 @@ const tune = (n, d = .1, v = .07, type) => n.forEach((f, i) => beep(f, f, d * 2.
 const sfx = { jump: () => beep(280, 640, .16), swing: () => beep(520, 160, .1, 'sine', .08), hit: () => beep(200, 70, .12, 'sawtooth', .06), shoot: () => beep(880, 1500, .12, 'sine', .06), ko: () => { beep(520, 90, .35, 'triangle', .1); tune([880, 1175], .06, .04); }, coin: () => beep(1180, 1760, .08, 'sine', .04), hurt: () => beep(330, 90, .3, 'sawtooth', .07), happy: () => tune([523, 659, 784, 1047]), revive: () => tune([392, 523, 659, 784, 1047, 1319], .13), save: () => tune([659, 880]), splash: () => { beep(900, 120, .3, 'sine', .09); beep(300, 700, .2, 'sine', .05, .1); }, win: () => tune([523, 523, 523, 659, 784, 659, 784, 1047], .16, .09), build: () => tune([196, 262, 330, 392, 523, 784], .15, .08) };
 
 /* ---------- feedback ---------- */
-function toast(msg, secs = 4) { const d = document.createElement('div'); d.textContent = msg; $('toasts').append(d); while ($('toasts').children.length > 2) $('toasts').firstChild.remove(); setTimeout(() => d.remove(), secs * 1000); }
+// Messages are written for a keyboard; on a tablet they name the button or the gesture.
+const TOUCH_WORDS = [[/press Z\./i, 'tap Shop.'], [/Press Q\./, 'Tap Upgrade.'], [/ with J\./, '. Tap Jump, or swipe up.'], [/^Hold 2 down to talk\.$/, 'Tap Talk to talk.']];
+function toast(msg, secs = 4) { if (touchOn) for (const [a, b] of TOUCH_WORDS) msg = msg.replace(a, b); const d = document.createElement('div'); d.textContent = msg; $('toasts').append(d); while ($('toasts').children.length > 2) $('toasts').firstChild.remove(); setTimeout(() => d.remove(), secs * 1000); }
 function once(id, msg, s = 6) { if (!G.told[id]) { G.told[id] = 1; toast(msg, s); } }
 const word = (x, y, text, col = '#ffe27a') => G.words.push({ x, y, text, col, t: 1.2 });
 // Glowing bits light up the dark; plain bits are dust, leaves and splashes.
@@ -84,22 +87,40 @@ function burst(x, y, n, cols, pow = 260, glow = true, grav = 700) { for (let i =
 const PARTY = ['#ff5f8f', '#ffd04a', '#5df2d6', '#8f8bff', '#ff9a4a', '#a8ff6a'], MAGIC = ['#ffe27a', '#ff8fd0', '#9fd8ff'], GOLD = ['#ffe27a', '#ffc040', '#fff6d0'];
 
 /* ---------- saving and screens ---------- */
-function save() {
-  const s = { v: 2, petHp: G.petE.hp, saved: following().map(p => p.id) }; for (const k of ['coins', 'house', 'ups', 'own', 'weapon', 'beaten', 'pet', 'name', 'look', 'told']) s[k] = G[k];
-  try { localStorage.setItem(KEY, JSON.stringify(s)); toast('Progress saved!', 2); sfx.save(); } catch { toast('This browser would not let me save.'); }
+// Everything lives in this browser's localStorage. Each game has its own id, so a new game never overwrites an old one.
+const readJson = (key, or) => { try { return JSON.parse(localStorage.getItem(key)) ?? or; } catch { return or; } };
+function loadSaves() {
+  let all = readJson(KEY, []); if (!Array.isArray(all)) all = []; const old = readJson(OLD_KEY, null);
+  if (old && old.v === 2 && !all.some(s => s.id === 'first')) all.push({ ...old, id: 'first', at: 0 });
+  return all.filter(s => s && s.v === 2 && s.id).sort((a, b) => b.at - a.at);
 }
-function loadSave() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 2 ? s : null; } catch { return null; } }
+function writeSaves(all) { try { localStorage.setItem(KEY, JSON.stringify(all.slice(0, MAX_SAVES))); localStorage.removeItem(OLD_KEY); return true; } catch { return false; } }
+let lastStored = '', storeT = 0;
+function store(change) {
+  if (!['play', 'pause', 'shop', 'say'].includes(mode) || (G.cine && !G.cine.done)) return true; // the coins for a house are spent before it is built
+  const s = { v: 2, id: G.id, petHp: G.petE.hp, saved: following().map(p => p.id) }; for (const k of ['coins', 'house', 'ups', 'own', 'weapon', 'beaten', 'pet', 'name', 'look', 'told']) s[k] = G[k];
+  Object.assign(s, change); const text = JSON.stringify(s); if (text === lastStored) return true;
+  const ok = writeSaves([{ ...s, at: Date.now() }, ...loadSaves().filter(o => o.id !== G.id)]); if (ok) lastStored = text; return ok;
+}
+function save() { lastStored = ''; if (store()) { toast('Progress saved!', 2); sfx.save(); } else toast('This browser would not let me save.'); }
+function storeSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify({ muted, look, petPick, heroName })); } catch { /* the game still works without them */ } }
+function showSaves() {
+  $('saves').replaceChildren(...loadSaves().map((s, i) => { const b = document.createElement('button'), n = ZOMBIES.length - s.beaten.length, d = document.createElement('small'); b.className = i ? '' : 'big go'; b.textContent = `Play ${s.name === 'You' ? 'my game' : s.name}`;
+    d.textContent = `${(PETS[s.pet] || PETS.bunny).name}, ${s.coins} coins, ${n ? `${n} zombies left` : `${s.saved.length} of 10 saved`}`; b.append(d); b.onclick = () => start(s); return b; }));
+}
 function setMode(m) {
+  if (mode === 'play' && ['pause', 'shop', 'say', 'title'].includes(m) || mode === 'shop') store(); if (m === 'title') { store(); showSaves(); } if (m === 'title' || m === 'create') $('toasts').innerHTML = '';
   mode = m; for (const id of ['title', 'create', 'pause', 'shop', 'dead', 'say', 'won']) $(id).hidden = id !== m;
-  $('hud').hidden = !playing() || m === 'won'; $('touch').hidden = !(m === 'play' && matchMedia('(pointer:coarse)').matches);
+  $('hud').hidden = !playing() || m === 'won'; $('touch').hidden = m !== 'play'; dropStick();
   if (m !== 'play') for (const k in keys) keys[k] = false; if (document.activeElement) document.activeElement.blur();
 }
 function start(s) {
   G = newGame(s); hudCache = {}; $('toasts').innerHTML = ''; setMode('play'); dawn = targetDawn(); flash = .6;
   toast(G.beaten.length ? `Welcome back, ${G.name}!` : `Beat every zombie, ${G.name}! Then the sun comes up and you can save the people.`, 7);
+  if (touchOn) setTimeout(() => { if (mode === 'play') once('touch', 'Slide your left thumb to walk. Tap to punch. Swipe up to jump.', 9); }, 1500);
 }
 function openCreator() { lucky = Math.random() < SEAL_CHANCE; if (!lucky && petPick === 'seal') petPick = 'bunny'; buildCreator(); setMode('create'); if (lucky) { toast('LUCKY! A seal pup wants to be your pet!', 8); sfx.happy(); } }
-function finishCreator() { heroName = $('nameBox').value.trim(); start({}); sfx.happy(); }
+function finishCreator() { heroName = $('nameBox').value.trim(); storeSettings(); start({}); store(); sfx.happy(); }
 function buildCreator() {
   const F = $('options'); F.innerHTML = '';
   const group = (label, list, get, set, kind) => {
@@ -145,8 +166,9 @@ function finishSay() {
 
 /* ---------- movement ---------- */
 const overSea = x => x > SEA0 && x < SEA1;
+let dropUntil = 0; // a swipe down drops you for a moment
 function moveHero(e, dt) {
-  e.x = clamp(e.x + e.vx * dt, 60, WORLD - 60); const py = e.y; e.vy += GRAV * dt; e.y += e.vy * dt; e.ground = false; const drop = keys.arrowdown || keys.s;
+  e.x = clamp(e.x + e.vx * dt, 60, WORLD - 60); const py = e.y; e.vy += GRAV * dt; e.y += e.vy * dt; e.ground = false; const drop = keys.arrowdown || keys.s || stick.y > .75 || performance.now() < dropUntil;
   if (e.vy >= 0) {
     for (const l of STATIC) if (abs(e.x - l.x) < l.w / 2 + 8 && py <= l.y + 1 && e.y >= l.y && !(drop && l.y < -20)) { e.y = l.y; e.vy = 0; e.ground = true; e.safe = [l.x > SEA0 - 60 ? 6560 : e.x, l.y]; }
     for (const p of PADS) if (abs(e.x - p.x) < p.w / 2 + 10 && py <= p.y + 9 && e.y >= p.y) { e.y = p.y; e.vy = 0; e.ground = true; e.x += p.vx * dt; if (p.type === 'isle') e.safe = [p.x0, p.y0]; if (e.pad !== p) { e.pad = p; p.dip = 1; burst(e.x, p.y + 12, 6, ['#d5f6ff'], 120, false); } }
@@ -183,8 +205,8 @@ function hurt(e, n = 1, soft) {
   if (!soft) e.vy = -330; if (e.hp > 0) return;
   if (G.petE.hp > 0) { e.down = 2.6; e.vx = 0; sfx.revive(); once('revive', `Your ${PETS[G.pet].name.toLowerCase()} is bringing you back!`, 4); } else die();
 }
-function die() { const lost = min(DEATH_COST, G.coins); G.coins -= lost; $('deadText').textContent = `You and your pet are both out of lives. You lost ${lost} coins, and the zombies are back. You keep your house and your things.`; setMode('dead'); }
-function restart() { const { coins, house, ups, own, weapon, pet, name, look: l, told } = G; start({ coins, house, ups, own, weapon, pet, name, look: l, told }); }
+function die() { const lost = min(DEATH_COST, G.coins); G.coins -= lost; store({ beaten: [], saved: [], petHp: PET_LIVES }); $('deadText').textContent = `You and your pet are both out of lives. You lost ${lost} coins, and the zombies are back. You keep your house and your things.`; setMode('dead'); }
+function restart() { const { id, coins, house, ups, own, weapon, pet, name, look: l, told } = G; start({ id, coins, house, ups, own, weapon, pet, name, look: l, told }); }
 
 function updateZombie(z, dt) {
   z.flash = max(0, z.flash - dt); z.vy += GRAV * dt; z.y = min(0, z.y + z.vy * dt); if (z.y >= 0) z.vy = 0; const h = G.hero;
@@ -218,9 +240,9 @@ function update(dt) {
     h.down -= dt; h.vy += GRAV * dt; h.y = min(h.safe[1], h.y + h.vy * dt); if (Math.random() < dt * 40) burst(h.x + (Math.random() - .5) * 50, h.y, 1, MAGIC, 60, true, -420);
     if (h.down <= 0) { h.down = 0; h.hp = maxHp(); h.inv = 2.5; pet.hp--; flash = .45; G.shake = 8; burst(h.x, h.y - 50, 50, [...MAGIC, ...GOLD], 460); sfx.happy(); for (const z of G.zombies) if (z.state !== 'ko' && abs(z.x - h.x) < 260) { z.state = 'stun'; z.t = .7; z.vx = Math.sign(z.x - h.x || 1) * 330; } toast(pet.hp > 0 ? `Your pet saved you! It has ${pet.hp} ${pet.hp === 1 ? 'heart' : 'hearts'} left.` : 'Your pet used its last heart to save you. Buy a pet treat: press Z.', 5); }
   } else {
-    const dir = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0), v = (keys.u ? RUN : WALK) * (1 + G.ups.shoes * .1); h.vx += (dir * v - h.vx) * min(1, dt * 13); if (dir) h.face = dir; h.ph += abs(h.vx) * dt * .036;
+    const dir = stick.x ? Math.sign(stick.x) : (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0), v = (stick.x ? RUN * abs(stick.x) : keys.u ? RUN : WALK) * (1 + G.ups.shoes * .1); h.vx += (dir * v - h.vx) * min(1, dt * 13); if (dir) h.face = dir; h.ph += abs(h.vx) * dt * .036;
     if (h.ground && keys.u && dir && Math.random() < dt * 18) burst(h.x - dir * 12, h.y - 2, 1, ['#d8cfe8'], 60, false, -60);
-    if (keys.jump > 0) { keys.jump -= dt; if (h.ground) { h.vy = -JUMP; keys.jump = 0; h.ground = false; sfx.jump(); burst(h.x, h.y, 5, ['#d8cfe8'], 90, false); } } moveHero(h, dt); if (keys.p && G.weapon === 'slinger') attack(); if (h.y > 46) splash(); if (mode !== 'play') return;
+    if (keys.jump > 0) { keys.jump -= dt; if (h.ground) { h.vy = -JUMP; keys.jump = 0; h.ground = false; sfx.jump(); burst(h.x, h.y, 5, ['#d8cfe8'], 90, false); } } moveHero(h, dt); if (keys.p && (touchOn || G.weapon === 'slinger')) attack(); if (h.y > 46) splash(); if (mode !== 'play') return;
   }
   // The pet and the saved people walk in your footsteps, so they can follow you over the water.
   const T = G.trail, l = T[0]; if (!l || Math.hypot(l.x - h.x, l.y - h.y) > 5) { T.unshift({ x: h.x, y: h.y, f: h.face }); if (T.length > 170) T.pop(); }
@@ -239,22 +261,22 @@ function update(dt) {
   if (!left() && h.x > SEA0 - 500) once('sea', 'The water! Jump from pad to pad with J.', 5); if (G.house < 5 && G.coins >= HOUSE_COST[G.house]) once('up' + G.house, 'You can make your house bigger! Press Q.', 6);
 }
 let winT = 0, winSaid = false;
-function win() { setMode('won'); $('won').hidden = true; winT = 0; flash = 1; sfx.win(); G.words = []; G.trail = []; G.hero.x = HOME - 34; G.hero.y = 0; G.hero.face = 1; G.petE.x = HOME + 44; G.petE.y = 0; G.petE.hp = max(1, G.petE.hp); G.hero.inv = G.petE.inv = G.hero.atk = G.hero.vx = 0; G.hero.ground = true; G.people.forEach((p, i) => { p.x = HOME + (i < 5 ? -390 + i * 66 : 126 + (i - 5) * 66); p.y = 0; p.face = i < 5 ? 1 : -1; }); try { localStorage.removeItem(KEY); } catch { /* nothing to clear */ } }
+function win() { setMode('won'); $('won').hidden = true; winT = 0; flash = 1; sfx.win(); G.words = []; G.trail = []; G.hero.x = HOME - 34; G.hero.y = 0; G.hero.face = 1; G.petE.x = HOME + 44; G.petE.y = 0; G.petE.hp = max(1, G.petE.hp); G.hero.inv = G.petE.inv = G.hero.atk = G.hero.vx = 0; G.hero.ground = true; G.people.forEach((p, i) => { p.x = HOME + (i < 5 ? -390 + i * 66 : 126 + (i - 5) * 66); p.y = 0; p.face = i < 5 ? 1 : -1; }); writeSaves(loadSaves().filter(s => s.id !== G.id)); }
 function updateWin(dt) { winT += dt; updateFx(dt); if (Math.random() < dt * 3.2) { const x = HOME + (Math.random() - .5) * 1000, y = -380 - Math.random() * 260, c = from(PARTY, Math.random); burst(x, y, 46, [c, c, '#fff0c0'], 420, true, 260); beep(200, 60, .3, 'sine', .05); } if (winT > 4.5 && $('won').hidden) { $('wonText').textContent = `${G.name} and the ${PETS[G.pet].name.toLowerCase()} beat every zombie and saved all 10 people. They finished with ${Math.floor(G.coins)} coins and a ${HOUSES[G.house - 1].name}.`; $('won').hidden = false; } }
 
 /* ---------- drawing ---------- */
 const AMBIENT = [[62, 72, 128], [150, 116, 134], [218, 208, 192]]; // night, sunrise, day
-let W = 1280, H = 720, S = 1.5;
-function resize() { const asp = innerWidth / innerHeight; H = max(720, 760 / asp); W = H * asp; const px = min(1080, innerHeight * min(2, devicePixelRatio || 1)); S = px / H; const w = Math.round(W * S), h = Math.round(H * S); for (const [c, k] of [[bgCv, .5], [fgCv, 1], [liCv, .25], [glCv, .5]]) { c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); } uiCv.width = w; uiCv.height = h; if (post) post.resize(w, h); }
+let W = 1280, H = 720, S = 1.5, quality = 1;
+function resize() { const asp = innerWidth / innerHeight; H = max(720, 760 / asp); W = H * asp; const px = min(1080, innerHeight * min(2, devicePixelRatio || 1)); S = px * quality / H; const w = Math.round(W * S), h = Math.round(H * S); for (const [c, k] of [[bgCv, .5], [fgCv, 1], [liCv, .25], [glCv, .5]]) { c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); } uiCv.width = w; uiCv.height = h; if (post) post.resize(w, h); }
 function render(dt) {
   const show = mode === 'title', making = mode === 'create', won = mode === 'won', h = G.hero, HX = HOME + 190; let level = G.house, target = won ? .52 : targetDawn();
   if (show) { const k = (time / 3.4) % 10, i = floor(k); level = 1 + (i < 5 ? i : 9 - i); target = (level - 1) / 4 * .9; } if (making) { target = .27; level = 1; }
   dawn += (target - dawn) * min(1, dt * (show ? 1.1 : .5));
   // camera
   const homeZ = min(1.22, 560 / (houseTop(level) + 40)), cine = G.cine && playing(); let tx = h.x + h.face * 70, tz = 1.22 + (homeZ - 1.22) * nearHome(); if (overSea(h.x)) tz = 1.12;
-  if (show || won || cine) { tx = HOME; tz = show ? min(1.0, 400 / houseTop(level)) : homeZ; } if (making) { tz = 2.7; tx = HX + 28 + (W > 900 ? W * .2 / tz : 0); }
+  if (show || won || cine) { tx = HOME; tz = show ? min(1.0, 400 / houseTop(level)) : homeZ; } if (making) { tz = innerHeight > innerWidth ? 2.3 : 2.7; tx = HX + 28 + (innerWidth > innerHeight ? W * .2 / tz : 0); }
   const half = W / 2 / tz, k = min(1, dt * (cine ? 3.4 : 5.5)); tx = clamp(tx, half - 120, WORLD + 320 - half); cam.x += (tx - cam.x) * k; cam.z += (tz - cam.z) * k * .7; if (abs(tx - cam.x) > 3500 && !cine) cam.x = tx;
-  const z = cam.z, gy = H * (making ? .86 : .8), jx = (Math.random() - .5) * G.shake, jy = (Math.random() - .5) * G.shake, vw = W / 2 / z + 60, L = cam.x - vw, R = cam.x + vw, vis = (x, w = 260) => x > L - w && x < R + w;
+  const tall = innerHeight > innerWidth, z = cam.z, gy = H * (making ? (tall ? .36 : .86) : touchOn && !show && !won ? (tall ? .7 : .72) : .8), jx = (Math.random() - .5) * G.shake, jy = (Math.random() - .5) * G.shake, vw = W / 2 / z + 60, L = cam.x - vw, R = cam.x + vw, vis = (x, w = 260) => x > L - w && x < R + w;
   const night = 1 - clamp((dawn - .12) / .5);
   const world = (c, q) => c.setTransform(S * q * z, 0, 0, S * q * z, (W / 2 - cam.x * z + jx) * S * q, (gy + jy) * S * q);
   for (const [c, cv] of [[bg, bgCv], [fg, fgCv], [li, liCv], [gw, glCv], [ui, uiCv]]) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(0, 0, cv.width, cv.height); }
@@ -277,7 +299,7 @@ function render(dt) {
   // lighthouse beam
   if (vis(9500, 1500)) { const a = sin(time * .5); gw.globalAlpha = .34 * (.3 + .7 * night); const g = gw.createLinearGradient(9500, 0, 9500 + a * 1100, 0); g.addColorStop(0, '#fff0b0'); g.addColorStop(1, '#fff0b000'); gw.fillStyle = g; poly(gw, [[9500, -372], [9500 + a * 1100, -470], [9500 + a * 1100, -250], [9500, -360]]); gw.fill(); }
   // ground
-  for (const [kind, a, b] of REGIONS) if (b > L && a < R) { fg.save(); fg.beginPath(); fg.moveTo(a, -60); fg.lineTo(b === SEA0 ? b - 30 : b, -60); if (b === SEA0) fg.bezierCurveTo(b - 10, 6, b + 10, 12, b + 90, 260); else fg.lineTo(b, 260); if (a === SEA1) { fg.lineTo(a - 90, 260); fg.bezierCurveTo(a - 10, 12, a + 4, 6, a + 16, -60); } else fg.lineTo(a, 260); fg.closePath(); fg.clip(); const s = groundSprite(kind); for (let x = floor(max(a - 100, L) / TILE) * TILE; x < min(b + 100, R); x += TILE) fg.drawImage(s.cv, x, -50, TILE + .6, 300); fg.restore(); }
+  for (const [kind, a, b] of REGIONS) if (b > L && a < R) { fg.save(); fg.beginPath(); fg.moveTo(a, -60); fg.lineTo(b === SEA0 ? b - 30 : b, -60); if (b === SEA0) fg.bezierCurveTo(b - 10, 6, b + 10, 12, b + 90, 260); else fg.lineTo(b, 260); if (a === SEA1) { fg.lineTo(a - 90, 260); fg.bezierCurveTo(a - 10, 12, a + 4, 6, a + 16, -60); } else fg.lineTo(a, 260); fg.closePath(); fg.clip(); const s = groundSprite(kind); for (let x = floor(max(a - 100, L) / TILE) * TILE; x < min(b + 100, R); x += TILE) fg.drawImage(s.cv, x, -50, TILE + .6, 300); fg.restore(); const l = max(L, a === SEA1 ? a - 90 : a), r = min(R, b === SEA0 ? b + 90 : b); if (r > l) fg.drawImage(s.cv, 4, s.cv.height - 8, 8, 2, l, 247, r - l, 700); } // tall screens see deeper soil
   for (const x of [1500, 3100, 4520, 6010]) if (vis(x)) { const g = fg.createLinearGradient(x - 110, 0, x + 110, 0); g.addColorStop(0, '#140c3000'); g.addColorStop(.5, '#140c30d0'); g.addColorStop(1, '#140c3000'); fg.fillStyle = g; fg.fillRect(x - 110, 24, 220, 240); }
   for (const p of PADS) if (vis(p.x)) spr(padSprite(p.type, p.w), p.x, p.y);
 
@@ -342,7 +364,7 @@ const setHtml = (id, v) => { if (hudCache[id] !== v) { hudCache[id] = v; $(id).i
 const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), row = (n, m) => Array.from({ length: m }, (_, i) => HEART(i < n)).join('');
 function hud() {
   const n = left(), f = following().length, h = G.hero; setHtml('hHero', `<b>${esc(G.name)}</b>${row(h.hp, maxHp())}`); setHtml('hPet', `<b>${PETS[G.pet].name}</b>${row(G.petE.hp, PET_LIVES)}`); setHtml('coins', `<i></i>${Math.round(G.coins)}`);
-  setHtml('goal', n ? `Zombies left: <b>${n}</b>` : `People saved: <b>${f} of 10</b>`); $('bar').style.width = `${n ? (1 - n / ZOMBIES.length) * 100 : f * 10}%`; setHtml('hand', `In your hand: <b>${WEAPONS[G.weapon].name}</b>`);
+  setHtml('goal', n ? `Zombies left: <b>${n}</b>` : `People saved: <b>${f} of 10</b>`); $('bar').style.width = `${n ? (1 - n / ZOMBIES.length) * 100 : f * 10}%`; setHtml('hand', `In your hand: <b>${WEAPONS[G.weapon].name}</b>`); setHtml('btnPunch', { fist: 'Punch', knife: 'Knife', slinger: 'Shoot', hammer: 'Smash' }[G.weapon]);
   const T = (n ? G.zombies.filter(z => z.state !== 'ko') : G.people.filter(p => p.state === 'hiding')).sort((a, b) => abs(a.x - h.x) - abs(b.x - h.x))[0], sx = T ? ((T.x - cam.x) * cam.z + W / 2) / W : .5, off = T && (sx < .03 || sx > .97) && mode === 'play' && !G.cine; $('arrow').hidden = !off;
   if (off) { $('arrow').className = sx < .5 ? 'l' : 'r'; setHtml('arrow', n ? 'Zombies' : T.name); }
 }
@@ -356,20 +378,58 @@ function press(k) {
 addEventListener('keydown', e => {
   wake(); const k = e.key.toLowerCase(); if (held2 && k === '2') return e.preventDefault(); // still holding the key that opened the box
   if (e.target.tagName === 'INPUT') { if (k === 'enter') { e.preventDefault(); mode === 'say' ? finishSay() : e.target.blur(); } if (k === 'escape') mode === 'say' ? setMode('play') : e.target.blur(); return; }
-  if (e.metaKey || e.ctrlKey || e.altKey) return; if (mode === 'play' && (k.startsWith('arrow') || k === ' ')) e.preventDefault(); if (!e.repeat) press(k);
+  if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.target.tagName !== 'INPUT') setTouch(false); if (mode === 'play' && (k.startsWith('arrow') || k === ' ')) e.preventDefault(); if (!e.repeat) press(k);
 });
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === '2') { held2 = false; if (mode === 'play' && G.told.say !== 1) once('say', 'Hold 2 down to talk.', 3); } });
-addEventListener('blur', () => { held2 = false; for (const k in keys) keys[k] = false; }); document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') setMode('pause'); }); addEventListener('resize', resize);
+addEventListener('blur', () => { held2 = false; for (const k in keys) keys[k] = false; }); addEventListener('pagehide', () => store()); document.addEventListener('visibilitychange', () => { if (document.hidden) store(); if (document.hidden && mode === 'play') setMode('pause'); }); addEventListener('resize', resize);
 function wake() { try { ac = ac || new AudioContext(); if (ac.state === 'suspended') ac.resume(); } catch { /* no sound on this device */ } }
-addEventListener('pointerdown', e => { wake(); const b = e.target.closest('[data-hold]'); if (b) { e.preventDefault(); press(b.dataset.hold); } });
-for (const b of document.querySelectorAll('[data-hold]')) for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { keys[b.dataset.hold] = false; });
+addEventListener('pointerup', wake); // iPadOS only starts sound when the finger lifts
+
+/* ---------- touch: the left side steers, the right side takes taps and swipes ---------- */
+function setTouch(on) { if (touchOn === on) return; touchOn = on; document.body.classList.toggle('touch', on); }
+const swipes = new Map(), STICK = 62;
+function dropStick() { stick.id = null; stick.x = stick.y = 0; swipes.clear(); $('stick').className = ''; $('stick').style.cssText = ''; $('stick').firstChild.style.transform = ''; }
+function steer(e) {
+  let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy; const d = Math.hypot(dx, dy);
+  if (d > STICK * 1.5) { const k = 1 - STICK * 1.5 / d; stick.ox += dx * k; stick.oy += dy * k; dx -= dx * k; dy -= dy * k; } // the base follows a thumb that wanders
+  const c = min(1, STICK / (Math.hypot(dx, dy) || 1)), x = dx / STICK; stick.x = abs(x) < .2 ? 0 : clamp(Math.sign(x) * (.35 + abs(x) * .7), -1, 1); stick.y = dy / STICK; if (stick.y > .75 && abs(x) < .5) stick.x = 0;
+  $('stick').style.left = `${stick.ox}px`; $('stick').style.top = `${stick.oy}px`; $('stick').firstChild.style.transform = `translate(${dx * c}px,${dy * c}px)`;
+}
+addEventListener('pointerdown', e => {
+  wake(); if (e.pointerType === 'touch') setTouch(true); const b = e.target.closest('[data-hold]');
+  if (b) { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* the finger is already up */ } b.classList.add('down'); return press(b.dataset.hold); }
+  if (mode !== 'play' || e.pointerType === 'mouse' || e.target !== view) return; e.preventDefault();
+  if (e.clientX < innerWidth * .45 && stick.id === null) { stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY; $('stick').className = 'on'; steer(e); }
+  else swipes.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), used: false });
+});
+addEventListener('pointermove', e => {
+  if (e.pointerId === stick.id) return steer(e); const s = swipes.get(e.pointerId); if (!s) return; const dy = e.clientY - s.y;
+  if (abs(dy) > 34 && abs(dy) > abs(e.clientX - s.x) && !s.used) { s.used = true; if (dy < 0) press('j'); else dropUntil = performance.now() + 180; }
+  else if (s.used && dy > -10) { s.used = false; s.y = e.clientY; } // bring the finger back to swipe again
+});
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => {
+  if (e.pointerId === stick.id) return dropStick(); const s = swipes.get(e.pointerId); swipes.delete(e.pointerId);
+  if (!s || s.used || ev !== 'pointerup' || mode !== 'play' || performance.now() - s.t > 350 || Math.hypot(e.clientX - s.x, e.clientY - s.y) > 26) return;
+  const tapX = (e.clientX / innerWidth * W - W / 2) / cam.z + cam.x; if (!G.hero.down && !G.cine) G.hero.face = Math.sign(tapX - G.hero.x) || 1; press('p'); keys.p = false;
+});
+for (const ev of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(ev, e => { if (touchOn && e.target.tagName !== 'INPUT') e.preventDefault(); });
+for (const b of document.querySelectorAll('[data-hold]')) for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, () => { keys[b.dataset.hold] = false; b.classList.remove('down'); });
 addEventListener('click', e => { const b = e.target.closest('[data-tap]'); if (b) { press(b.dataset.tap); keys[b.dataset.tap] = false; } });
-$('mute').onclick = e => { muted = !muted; if (muted && 'speechSynthesis' in window) speechSynthesis.cancel(); e.target.textContent = muted ? 'Sound off' : 'Sound on'; e.target.blur(); }; $('talk').onclick = () => { openSay(); held2 = false; }; $('sayGo').onclick = finishSay;
-$('btnNew').onclick = openCreator; $('btnContinue').onclick = () => { const s = loadSave(); if (s) start(s); }; $('btnRandom').onclick = () => { look = makeLook(floor(Math.random() * 1e5), Math.random() < .5); buildCreator(); };
+$('mute').onclick = e => { muted = !muted; if (muted && 'speechSynthesis' in window) speechSynthesis.cancel(); $('muteText').textContent = muted ? 'Sound off' : 'Sound on'; $('mute').classList.toggle('off', muted); $('mute').blur(); storeSettings(); }; $('talk').onclick = () => { openSay(); held2 = false; }; $('sayGo').onclick = finishSay;
+$('btnNew').onclick = openCreator; $('btnMenu').onclick = () => setMode('title'); $('btnRandom').onclick = () => { look = makeLook(floor(Math.random() * 1e5), Math.random() < .5); buildCreator(); };
 
 /* ---------- loop ---------- */
-let last = performance.now();
+let last = performance.now(), times = [], before = 0, settled = false;
+// A slow tablet gets a smaller picture, but only if that really is faster: some devices cap the frame rate (a low battery mode, for example).
+function watchSpeed(ms) {
+  if (settled || ms > 250) return; times.push(ms); if (times.length < 120) return;
+  const mid = times.sort((a, b) => a - b)[60]; times = [];
+  if (before && mid > before * .88) { quality = min(1, quality + .17); settled = true; return resize(); }
+  if (mid < 22 || quality < .6) { settled = mid >= 22; before = 0; return; }
+  before = mid; quality -= .17; resize();
+}
 function frame(now) {
+  if (mode === 'play') { watchSpeed(now - last); if ((storeT += now - last) > 4000) { storeT = 0; store(); } }
   const dt = clamp((now - last) / 1000, .001, .033); last = now; const still = ['pause', 'shop', 'dead', 'say'].includes(mode); if (!still) time += dt;
   if (mode === 'play') update(dt); else if (mode === 'won') updateWin(dt); else if (!still) { updateFx(dt); updatePads(dt); }
   if (mode === 'say') { sayT -= dt; $('sayBar').style.width = `${sayT * 5}%`; $('saySecs').textContent = Math.ceil(sayT); if (sayT <= 0) finishSay(); }
@@ -377,6 +437,9 @@ function frame(now) {
 }
 function paintAll() { for (const p of [...BACK, ...MID, ...FRONT]) propSprite(p.type, p.v); for (const p of PADS) padSprite(p.type, p.w); for (const [k] of REGIONS) groundSprite(k); for (let i = 1; i < 6; i++) houseSprite(i); for (let i = 0; i < 3; i++) { layerSprite(i, 0); layerSprite(i, 1); nearSprite(i); } }
 if (!post) $('noGl').hidden = false;
-resize(); $('btnContinue').hidden = !loadSave();
+// An iPad with a keyboard or trackpad does not report a coarse main pointer, so look for a touch screen instead.
+setTouch(navigator.maxTouchPoints > 0 || matchMedia('(any-pointer:coarse)').matches); resize(); showSaves();
+{ const s = readJson(SET_KEY, null); if (s) { look = { ...look, ...s.look }; if (PETS[s.petPick]) petPick = s.petPick; heroName = $('nameBox').value = String(s.heroName || ''); if (s.muted) $('mute').click(); } }
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // asks the browser not to clear the saves
 // Let the loading text show before the scenery is painted.
 setTimeout(() => { paintAll(); $('loading').remove(); requestAnimationFrame(frame); }, 40);
