@@ -34,7 +34,7 @@ function ribbon(c, x, y, s, col) {
 }
 
 const SKINS = ['#ffe2cc', '#f8c9a2', '#e0a673', '#b97a4c', '#875638', '#5c3a28'];
-const HAIR_COLS = ['#2f2433', '#6b4028', '#b8672f', '#f2c14e', '#e45b3c', '#e8e4f2', '#ff86bd', '#54a8ff', '#72d39a'];
+const HAIR_COLS = ['#2f2433', '#6b4028', '#a0692c', '#b8672f', '#f2c14e', '#e45b3c', '#e8e4f2', '#ff86bd', '#54a8ff', '#72d39a'];
 const CLOTHES = ['#ff5f6d', '#ff9a4a', '#ffd04a', '#58c96f', '#2cbcb4', '#4d8dff', '#9a6cff', '#ff84c4', '#f5efe6', '#4c4a6e'];
 const EYES = ['#5a3a24', '#3b7dd8', '#3fa566', '#8a5cd6'];
 const HAIRS = ['short', 'spiky', 'curly', 'bob', 'long', 'ponytail', 'buns'];
