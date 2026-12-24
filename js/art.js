@@ -67,18 +67,37 @@ function limb(c, x, y, [a, b], len, w, col, end, foot) {
   else { circ(c, x2, y2, 4.9); paint(c, end, x2 - 5, y2 - 5, 10, 10, 1.8); }
 }
 function shine(c, x, y, r, a0, a1, w = 2.6) { c.strokeStyle = 'rgba(255,255,255,.42)'; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.arc(x, y, r, a0, a1); c.stroke(); }
+// One corkscrew curl: tilted loops stacked from the tip up, so each loop hangs over the one below it.
+function ringlet(c, col, x, y, len, w, lean = 0, sw = 0) {
+  const n = max(2, Math.round(len / 4.8)), g = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0); g.addColorStop(0, sh(col, .3)); g.addColorStop(.45, col); g.addColorStop(1, sh(col, -.32));
+  for (let i = n; i >= 0; i--) {
+    const t = i / n, r = w / 2 * (1 - .42 * t * t), px = x + lean * t + sw * t * t * 1.5 + (i % 2 ? .9 : -.9), py = y + len * t;
+    oval(c, px, py, r, 4.1 - t, -.42); c.fillStyle = g; c.fill(); c.strokeStyle = sh(col, -.6); c.lineWidth = 1.5; c.stroke();
+    line(c, 'rgba(255,255,255,.3)', 1.3, [[px - r * .55, py + .4], [px - r * .1, py - 1.6, px + r * .35, py - 2]]);
+  }
+}
 function hairBack(c, L, sw) {
   const h = L.hairCol, P = (x, y, w, q) => paint(c, sh(h, -.14), x, y, w, q);
   if (L.hair === 'long') { soft(c, [[-14, -92], [12, -90], [17, -66], [11 - sw, -42], [-4 - sw, -38], [-25 - sw, -40], [-25, -66]]); P(-24, -92, 40, 52); }
   if (L.hair === 'bob') { soft(c, [[-14, -92], [14, -90], [22, -66], [14, -54], [-20, -53], [-27, -68]]); P(-24, -92, 44, 40); }
   if (L.hair === 'ponytail') { soft(c, [[-16, -84], [-34 - sw, -84], [-41 - sw * 2, -60], [-32 - sw * 2.5, -42], [-27 - sw, -60]]); P(-40, -84, 24, 44); circ(c, -19, -80, 4); paint(c, '#ff84c4', -23, -84, 8, 8); }
   if (L.hair === 'buns') for (const x of [-16, 13]) { circ(c, x, -93, 9.5); P(x - 9, -102, 18, 18); }
-  if (L.hair === 'curly') for (let i = 0; i < 11; i++) { const a = 2.5 + i * .37; circ(c, cos(a) * 19 - 1, -73 + sin(a) * 19, 8.6); P(-28, -100, 56, 50); }
+  if (L.hair === 'curly') {
+    soft(c, [[-20, -94], [0, -98], [20, -94], [31, -76], [24, -56], [-24, -54], [-35, -74]]); P(-34, -106, 60, 54);
+    for (const [x, y, len, lean] of [[-13, -62, 25, -1], [15, -62, 21, 2], [-22, -72, 34, -4], [24, -74, 28, 3], [-29, -80, 34, -4]]) ringlet(c, sh(h, -.12), x, y, len, 11.5, lean, sw);
+  }
 }
-function hairFront(c, L) {
+function hairFront(c, L, sw = 0) {
   const h = L.hairCol, P = () => paint(c, h, -22, -95, 40, 32);
   if (L.hair === 'spiky') { poly(c, [[-21, -66], [-30, -80], [-20, -82], [-23, -97], [-9, -92], [-4, -106], [6, -94], [18, -102], [19, -87], [27, -84], [20, -72], [12, -80], [6, -75], [0, -82], [-7, -76], [-12, -78]]); return P(); }
-  if (L.hair === 'curly') { for (const [x, y, r] of [[-17, -80, 8], [-9, -89, 9], [3, -91, 9], [14, -86, 8], [6, -83, 6.5], [-5, -82, 7]]) { circ(c, x, y, r); P(); } return; }
+  if (L.hair === 'curly') {
+    const tight = L.hat === 'cap' || L.hat === 'beanie'; // a hat presses the crown flat
+    if (!tight) for (let i = 0; i < 9; i++) { const a = PI * (1.04 + i * .115), x = cos(a) * 24, y = -84 + sin(a) * 19; oval(c, x, y, 7.6, 6.2, a + PI / 2 - .4); paint(c, h, x - 8, y - 7, 16, 14, 1.6); }
+    c.beginPath(); c.moveTo(-25, -74); c.bezierCurveTo(-30, tight ? -92 : -98, -14, tight ? -97 : -104, 1, tight ? -97 : -104); c.bezierCurveTo(16, tight ? -97 : -104, 30, tight ? -90 : -94, 25, -77); c.quadraticCurveTo(18, -87, 6, -88); c.quadraticCurveTo(-10, -88, -25, -74); paint(c, h, -22, -104, 44, 32, tight ? 2 : 0);
+    if (!tight) for (const [x, y, len, lean] of [[10, -102, 8, 7], [-1, -103, 8, 0], [-11, -101, 9, -6]]) ringlet(c, h, x, y, len, 11, lean, 0);
+    for (const [x, y, len, w, lean] of [[24, -86, 26, 9, 2], [15, -93, 10, 10, 4], [5, -94, 11, 10.5, 2], [-6, -94, 13, 11, -2], [-15, -91, 19, 11, -5], [-23, -86, 38, 11.5, -2]]) ringlet(c, h, x, y, len, w, lean, sw * .5);
+    return;
+  }
   c.beginPath(); c.moveTo(-22, -64); c.bezierCurveTo(-28, -90, -10, -98, 2, -97); c.bezierCurveTo(16, -96, 24, -84, 21, -70);
   if (L.hair === 'short') { c.quadraticCurveTo(17, -82, 6, -82); c.quadraticCurveTo(-6, -80, -14, -84); c.quadraticCurveTo(-16, -74, -22, -64); }
   else { c.quadraticCurveTo(18, -82, 9, -86); c.quadraticCurveTo(4, -76, -8, -75); c.quadraticCurveTo(-16, -74, -18, -64); c.quadraticCurveTo(-20, -61, -22, -64); }
@@ -135,7 +154,7 @@ function drawPerson(c, L, p, held) {
   const g = c.createRadialGradient(-6, -82, 3, 0, -70, 32); g.addColorStop(0, sh(L.skin, .28)); g.addColorStop(.55, L.skin); g.addColorStop(1, sh(L.skin, -.3)); c.fillStyle = g; c.fill(); c.strokeStyle = sh(L.skin, -.66); c.lineWidth = 2; c.stroke();
   if (z) for (const [x, y, r] of [[-15, -62, 3.4], [18, -85, 2.6], [-10, -90, 2.2]]) { circ(c, x, y, r); fill(c, sh(L.skin, -.25)); }
   face(c, L, p.mood || 'ok', p.blink);
-  if (L.hair !== 'none') { if (z) c.globalAlpha *= .98; hairFront(c, L); }
+  if (L.hair !== 'none') { if (z) c.globalAlpha *= .98; hairFront(c, L, sw); }
   if (L.hat) drawHat(c, L.hat); if (L.king) { drawHat(c, 'crown'); }
   c.restore();
   if (held) { c.save(); c.translate(6 + sin(p.ra[0]) * 11.5 + sin(p.ra[1]) * 11.5, -47 + cos(p.ra[0]) * 11.5 + cos(p.ra[1]) * 11.5); held(c); c.restore(); }
