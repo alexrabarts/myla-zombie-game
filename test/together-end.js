@@ -1,0 +1,3 @@
+// Run after together-play.js: the end of chapter two.
+async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), t = performance.now(); while (!(A('mode') === 'won' && B('mode') === 'won') && performance.now() - t < 100000) await wait(100); await wait(5000); for (const X of [A, B]) X('clearInterval(bot)');
+  return { seconds: Math.round((performance.now() - t) / 1000), modes: [A('mode'), B('mode')], left: [A('left()'), B('left()')], text: [A("document.getElementById('wonText').textContent"), B("document.getElementById('wonText').textContent")], errors: [A('errors'), B('errors')] }; }

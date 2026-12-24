@@ -14,6 +14,8 @@ Third brief (24 December 2026): a small market sells food and drinks for the peo
 
 `G.step` drives the story: `''` (fight and save), `feed`, `bed`, `look`, `fight`. `G.chapter` picks the list of enemies. `goalSpot()` feeds the arrow and `findAct()` the E button; the test bot follows only those two between fights, so it also proves the guidance.
 
+Two players (24 December 2026): two devices and a room code, 2 players at most. Each device runs its own hero, pet, coins, shop and save. The host alone runs the zombies: the guest sends hits, the host answers with `ko`, and tells the guest when a zombie hurts them. Rescues, feeding and scenes travel as events, and positions 20 times a second. With a friend connected, a menu does not stop the game (`running()`), and a player in a menu cannot be hurt. Losing sends you home and does not reset the fight. Every incoming value is checked in `HEAR`, because anybody can type a code. Keep names of people out of `ROOM_ID`: it goes to a public service.
+
 Choices we made: the brief says "bunny, horse, or dog" but describes a cat, so both exist. The monsters' looks, the pillow fight, the prices, the fight after the screams and the ending of chapter two are ours, not the brief's. Apples and water are free when you cannot pay, so nobody gets stuck. After losing, house, upgrades and items are kept. The night raids, cage and 10 trillion coins of the first brief are gone.
 
 Gotcha: all scene art is lit by the light canvas in `render`, so a colour that looks wrong is often the ambient light, not the paint.

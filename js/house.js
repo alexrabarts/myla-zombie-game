@@ -4,7 +4,7 @@ const FOODS = {
   apple: { name: 'Apple', cost: 3, bit: 1 }, pizza: { name: 'Pizza', cost: 8, bit: 1 }, pancakes: { name: 'Pancakes', cost: 10, bit: 1 }, cake: { name: 'Cake', cost: 12, bit: 1 },
   water: { name: 'Water', cost: 2, bit: 2 }, juice: { name: 'Orange juice', cost: 6, bit: 2 }, cocoa: { name: 'Hot chocolate', cost: 8, bit: 2 }, shake: { name: 'Milkshake', cost: 10, bit: 2 },
 };
-const FOOD_KEYS = Object.keys(FOODS), EATERS = 11, MARKET = 165;
+const FOOD_KEYS = Object.keys(FOODS), MARKET = 165;
 const ROOM = 1560, DOOR = 110, BED = 1430, WINDOWS = [330, 800, 1190], spot = id => 215 + id * 112;
 const wants = id => [FOOD_KEYS[id % 4], FOOD_KEYS[4 + (id * 3 + 1) % 4]];
 
@@ -58,27 +58,29 @@ const roomSprite = l => sprite('room' + l, ROOM + 40, 370, 20, 320, c => {
 const BULBS = Array.from({ length: 27 }, (_, i) => [20 + i * 58, -284 + abs(sin(i * PI / 4)) * 16]);
 
 /* ---------- feeding everybody ---------- */
-const saved = () => G.people.filter(p => p.state !== 'hiding'), needs = p => 3 & ~(G.fed[p.id] || 0), fedCount = () => saved().filter(p => !needs(p)).length + (G.ate === 3);
+const saved = () => G.people.filter(p => p.state !== 'hiding'), needs = p => 3 & ~(G.fed[p.id] || 0), fedCount = () => saved().filter(p => !needs(p)).length + (G.ate === 3) + (mate ? mate.ate === 3 : 0), eaters = () => (mate ? 12 : 11);
 const inBag = bit => FOOD_KEYS.reduce((n, k) => n + (FOODS[k].bit & bit ? G.bag[k] || 0 : 0), 0);
-const stillToBuy = bit => max(0, saved().filter(p => needs(p) & bit).length + (G.ate & bit ? 0 : 1) - inBag(bit));
+const stillToBuy = bit => max(0, saved().filter(p => needs(p) & bit).length + (G.ate & bit ? 0 : 1) + (mate && !(mate.ate & bit) ? 1 : 0) - inBag(bit) - (mate ? mate.bag[bit - 1] : 0));
 const price = k => ((k === 'apple' || k === 'water') && G.coins < FOODS[k].cost ? 0 : FOODS[k].cost); // nobody can get stuck without coins
 // Takes one food and one drink out of the bag, as far as they are needed and there.
 function take(need, liked = []) { const got = []; for (const bit of [1, 2]) if (need & bit) { const k = [...liked, ...FOOD_KEYS].find(k => FOODS[k].bit === bit && G.bag[k] > 0); if (k) { G.bag[k]--; got.push(k); } } return got; }
 const canTake = need => !!((need & 1 && inBag(1)) || (need & 2 && inBag(2)));
+const eatingNow = e => e.eat.got[clamp(floor((e.eat.got.length * 1.5 - e.eat.t) / 1.5), 0, e.eat.got.length - 1)];
 function munch(e, got) { e.eat = { got, t: 1.5 * got.length }; tune([392, 494, 587], .09, .05); burst(e.x, e.y - 58, 10, ['#ffe0a8', '#ff9ccf', '#fff'], 120, false); return got.reduce((b, k) => b | FOODS[k].bit, 0); }
-function feed(p) {
-  const liked = wants(p.id), got = take(needs(p), liked); G.fed[p.id] = (G.fed[p.id] || 0) | munch(p, got); const fav = got.some(k => liked.includes(k));
+function feed(p) { const got = take(needs(p), wants(p.id)); share({ k: 'fed', id: p.id, got }); ate(p, got); }
+function ate(p, got) {
+  const liked = wants(p.id); G.fed[p.id] = (G.fed[p.id] || 0) | munch(p, got); const fav = got.some(k => liked.includes(k));
   word(p.x, p.y - 118, fav ? 'My favourite!' : 'Yum!', fav ? '#ff9ec0' : '#fff'); if (fav) burst(p.x, p.y - 80, 16, ['#ff5f8f', '#ff9ec0'], 220); checkFed();
 }
 function eatNow() { const got = take(3 & ~G.ate || 3); G.ate |= munch(G.hero, got); G.hero.hp = min(maxHp(), G.hero.hp + 1); word(G.hero.x, -118, 'Yum!', '#ffe27a'); checkFed(); }
 function checkFed() {
-  if (G.step !== 'feed' || fedCount() < EATERS) return; G.step = 'bed'; sfx.win(); flash = .3; toast('Everyone is full and happy! Now have a sleepover. Go to your bed.', 8);
+  if (G.step !== 'feed' || (fedCount() < eaters() && mate?.step !== 'bed')) return; G.step = 'bed'; sfx.win(); flash = .3; toast('Everyone is full and happy! Now have a sleepover. Go to your bed.', 8);
 }
 
 /* ---------- going in and out ---------- */
 function moveTo(x) { const h = G.hero, p = G.petE; h.x = x; h.y = h.vx = h.vy = 0; h.ground = true; h.safe = [x, 0]; p.x = x - 40; p.y = 0; G.trail = []; G.shots = []; for (const d of G.drops) G.coins += d.val; G.drops = []; G.bits = []; G.words = []; cam.x = x; flash = .35; beep(180, 90, .18, 'sine', .08); }
 function goIn(x = DOOR + 50) { G.inside = true; moveTo(x); G.hero.face = 1; for (const p of G.people) { p.rx = p.x = spot(p.id); p.y = 0; p.sp = 0; p.face = p.id % 2 ? 1 : -1; } if (G.step === 'feed') once('hungry', canTake(3) ? 'Give everyone something to eat and drink. Then eat too!' : 'Everyone is hungry! Buy food and drinks at the market outside.', 7); }
-function goOut() { G.inside = false; moveTo(HOME); G.hero.inv = 1.5; for (const p of G.people) if (p.state === 'follow') { p.x = HOME; p.y = 0; } }
+function goOut() { G.inside = false; moveTo(HOME); G.hero.inv = 1.5; for (const p of G.people) if (p.state === 'follow' && !p.by) { p.x = HOME; p.y = 0; } }
 // What the E key (or the big button) does here and now.
 function findAct() {
   const h = G.hero, near = (x, r) => abs(h.x - x) < r; if (G.scene || G.cine || h.down || !h.ground) return null;
@@ -91,22 +93,25 @@ function findAct() {
 }
 
 /* ---------- the sleepover and the window ---------- */
-function startScene(kind) { store(); G.act = null; G.scene = { kind, t: 0, x: G.hero.x }; const h = G.hero; h.vx = 0; h.eat = null; h.atk = 0; if (kind === 'sleep') { toast('PILLOW FIGHT!', 4); sfx.happy(); } }
+// from: where your friend started it, if it was not you.
+function startScene(kind, from) { if (from === undefined) share({ k: 'scene', s: kind, x: G.hero.x }); store(); G.act = null; G.scene = { kind, t: 0, x: from ?? G.hero.x, mine: from === undefined }; const h = G.hero; h.vx = 0; h.eat = null; h.atk = 0; for (const p of G.people) p.eat = null; $('toasts').innerHTML = ''; if (kind === 'sleep') { toast('PILLOW FIGHT!', 4); sfx.happy(); } }
+const bedX = () => (net.guest ? 1322 : BED); // the host has the bed, a guest has a sleeping bag beside it
 const walkTo = (e, x, v, dt) => { const d = x - e.x, s = min(abs(d), v * dt); e.x += Math.sign(d) * s; e.sp = s / dt; e.ph += s * .06; if (s > .1) e.face = Math.sign(d); };
 const windowSpot = id => WINDOWS[id % 3] + (floor(id / 3) - 1) * 44;
 const asleep = () => (G.scene ? (G.scene.kind === 'sleep' ? G.scene.t > 7.4 : G.scene.t < 5.2) : G.step === 'look');
+function morning() { G.scene = null; G.chapter = 2; G.step = 'look'; G.beaten = []; G.zombies = foes(2).map(makeZombie); const h = G.hero; h.hp = maxHp(); G.petE.hp = PET_LIVES; h.x = BED - (net.guest ? 190 : 130); h.face = -1; G.words = []; setMode('chapter'); sfx.win(); }
 function updateScene(dt) {
   const s = G.scene, h = G.hero, was = s.t, at = t => was < t && s.t >= t; s.t += dt; G.petE.sp = 0;
   if (s.kind === 'sleep') {
-    if (s.t < 5) { h.x += (spot(4) + 50 - h.x) * min(1, dt * 3); h.sp = 0; h.face = sin(time * 3) > 0 ? 1 : -1; for (const p of G.people) p.face = sin(time * 2.4 + p.id * 2) > 0 ? 1 : -1; if (Math.random() < dt * 26) { const x = 200 + Math.random() * 1100; burst(x, -70 - Math.random() * 60, 4, ['#ffffff', '#f4eeff'], 170, false, 90); } if (Math.random() < dt * 7) { sfx.swing(); word(230 + Math.random() * 1040, -120, from(['POOF!', 'WHUMP!', 'Ha ha!', 'BOFF!'], Math.random), '#fff'); } }
-    if (at(5)) toast('Time to sleep. Good night, everyone!', 4); if (s.t > 5 && s.t < 7.4) { walkTo(h, BED, 640, dt); G.petE.x += (BED + 112 - G.petE.x) * min(1, dt * 4); G.petE.sp = 90; G.petE.ph += dt * 4; }
-    if (at(7.4)) { h.x = BED; h.vx = 0; h.sp = 0; G.petE.sp = 0; tune([523, 440, 392, 330, 262], .3, .05, 'sine'); }
+    if (s.t < 5) { h.x += (spot(net.guest ? 6 : 4) + 50 - h.x) * min(1, dt * 3); h.sp = 0; h.face = sin(time * 3) > 0 ? 1 : -1; for (const p of G.people) p.face = sin(time * 2.4 + p.id * 2) > 0 ? 1 : -1; if (Math.random() < dt * 26) { const x = 200 + Math.random() * 1100; burst(x, -70 - Math.random() * 60, 4, ['#ffffff', '#f4eeff'], 170, false, 90); } if (Math.random() < dt * 7) { sfx.swing(); word(230 + Math.random() * 1040, -120, from(['POOF!', 'WHUMP!', 'Ha ha!', 'BOFF!'], Math.random), '#fff'); } }
+    if (at(5)) toast('Time to sleep. Good night, everyone!', 4); if (s.t > 5 && s.t < 7.4) { walkTo(h, bedX(), 640, dt); G.petE.x += (BED + 112 - G.petE.x) * min(1, dt * 4); G.petE.sp = 90; G.petE.ph += dt * 4; }
+    if (at(7.4)) { h.x = bedX(); h.vx = 0; h.sp = 0; G.petE.sp = 0; tune([523, 440, 392, 330, 262], .3, .05, 'sine'); }
     if (s.t > 8 && Math.random() < dt * 3.4) word(from([BED - 40, ...G.people.map(p => p.x - 30)], Math.random), -52, from(['Z', 'Zz', 'z'], Math.random), '#bfe0ff');
-    if (s.t > 14) { G.scene = null; G.chapter = 2; G.step = 'look'; G.beaten = []; G.zombies = foes(2).map(makeZombie); h.hp = maxHp(); G.petE.hp = PET_LIVES; h.x = BED - 130; h.face = -1; G.words = []; setMode('chapter'); sfx.win(); }
+    if (s.t > 14) morning();
   } else {
-    if (at(1.1)) { sfx.hurt(); word(h.x, -140, '!', '#ff5f7a'); }
-    if (at(2.4)) { const text = 'THERE IS MORE ZOMBIES AND MONSTERS!'; G.say = { text, t: 4 }; speak(text); G.shake = 14; }
-    if (s.t > 5.2) { if (at(5.2)) { G.shake = 10; for (const f of [900, 1100, 1300, 1000]) beep(f, f * 1.5, .7, 'sawtooth', .025, Math.random() * .4); toast('Everyone else screams!', 3); } for (const p of G.people) { walkTo(p, windowSpot(p.id), 420 + p.id * 14, dt); if (p.sp < 5) p.face = p.x < WINDOWS[p.id % 3] ? 1 : -1; } if (Math.random() < dt * 5) word(from(G.people, Math.random).x, -128, from(['AAAH!', 'EEEK!', 'OH NO!', 'HELP!'], Math.random), '#fff'); }
+    if (at(1.1)) { sfx.hurt(); word(s.x, -140, '!', '#ff5f7a'); }
+    if (at(2.4)) { const text = 'THERE IS MORE ZOMBIES AND MONSTERS!'; G.say = { text, t: 4, x: s.x }; speak(text); G.shake = 14; }
+    if (s.t > 5.2) { if (at(5.2)) { G.shake = 10; for (const f of [900, 1100, 1300, 1000]) beep(f, f * 1.5, .7, 'sawtooth', .025, Math.random() * .4); toast('Everyone else screams!', 3); } if (!s.mine) { walkTo(h, WINDOWS[0] + 84, 430, dt); h.vx = h.sp > 5 ? 300 : 0; } for (const p of G.people) { walkTo(p, windowSpot(p.id), 420 + p.id * 14, dt); if (p.sp < 5) p.face = p.x < WINDOWS[p.id % 3] ? 1 : -1; } if (Math.random() < dt * 5) word(from(G.people, Math.random).x, -128, from(['AAAH!', 'EEEK!', 'OH NO!', 'HELP!'], Math.random), '#fff'); }
     if (s.t > 10.5) { G.scene = null; G.step = 'fight'; toast('The zombies are back, and they brought monsters! Go outside and beat them all!', 8); store(); }
   }
 }
@@ -136,7 +141,7 @@ function drawRoom(level, { orb, lamp, at, shadow, L, R }) {
   line(fg, '#4a3f73', 1.6, BULBS.map(p => p)); BULBS.forEach(([x, y], i) => { const col = PARTY[i % 6], a = .6 + .4 * sin(time * 2 + i * 1.7); circ(fg, x, y + 5, 4); fill(fg, col); orb(gw, x, y + 5, 22, col, a * .7); orb(li, x, y + 5, 70, col, a * .35); });
   const lying = { ...KO_POSES[2], la: [-.3, -.2], ra: [.3, .2], ll: [0, 0], rl: [.1, .1], mood: 'ok', blink: true }, breathe = i => 1 + sin(time * 1.8 + i) * .05;
   const pillowIn = c => { c.rotate(-.5 + sin(time * 10) * .8); rr(c, -6, -34, 34, 26, 9); paint(c, '#fff', -6, -34, 34, 26, 1.8); };
-  const eating = e => e.eat.got[min(e.eat.got.length - 1, floor((e.eat.got.length * 1.5 - e.eat.t) / 1.5))], bite = e => [{ ra: [1.5, 2.5 + sin(time * 9) * .22], mood: 'happy' }, c => { c.translate(4, -6); c.scale(.62, .62); drawFood(c, eating(e)); }];
+  const bite = e => [{ ra: [1.5, 2.5 + sin(time * 9) * .22], mood: 'happy' }, c => { c.translate(4, -6); c.scale(.62, .62); drawFood(c, eatingNow(e)); }];
   for (const p of saved()) {
     const col = CLOTHES[(p.id * 3 + 1) % 9], bx = spot(p.id); if (bags) { rr(fg, bx - 52, -11, 38, 12, 6); paint(fg, '#fff', bx - 52, -11, 38, 12, 1.6); }
     const bag = () => { fg.save(); fg.translate(bx, 2); fg.scale(1, sleeping ? breathe(p.id) : .5); soft(fg, [[-20, 0], [-22, -22], [0, -30], [40, -26], [56, -16], [54, 0]]); paint(fg, col, -20, -28, 74, 28); for (const q of [-4, 14, 32]) { star(fg, q, -13, 4.5); fill(fg, sh(col, .55)); } fg.restore(); }; if (bags && !sleeping) bag();
@@ -148,11 +153,12 @@ function drawRoom(level, { orb, lamp, at, shadow, L, R }) {
   }
   if (G.step === 'fight' && !s) { const i = floor(time / 3) % 10, p = G.people[i]; if (time % 3 < 2.2) bubble(p.x, -118, ['Go and get them!', 'Be careful!', 'You can do it!'][i % 3]); }
   const pet = G.petE; shadow(pet.x, 0, 24); at(pet.x, 0, pet.face, .92, () => drawPet(fg, G.pet, pet.ph * 3.2, pet.sp > 24, sleeping && s?.kind === 'sleep' ? 'dizzy' : pillow ? 'happy' : '', 0, time));
+  if (mate && mate.inside && !(sleeping && s?.kind === 'sleep')) drawMate(at, shadow, lamp, pillow ? pillowIn : null);
   const h = G.hero, blanket = () => { fg.save(); fg.translate(BED, -34); fg.scale(1, breathe(3)); soft(fg, [[-30, 14], [-34, -16], [0, -26], [60, -20], [80, -8], [80, 14]]); paint(fg, '#8f6cff', -30, -24, 110, 38); for (const q of [-8, 18, 44]) { star(fg, q, -5, 6); fill(fg, '#ffe27a'); } fg.restore(); };
-  if (sleeping && s?.kind === 'sleep') { at(BED - 8, -38, 1, 1, () => drawPerson(fg, { ...G.look, hat: 'none' }, lying)); blanket(); }
+  if (sleeping && s?.kind === 'sleep') { const inBed = net.guest ? mate?.look : G.look, onFloor = net.guest ? G.look : mate?.look; if (inBed) { at(BED - 8, -38, 1, 1, () => drawPerson(fg, { ...inBed, hat: 'none' }, lying)); blanket(); } if (onFloor) { at(1322, -2, 1, 1, () => drawPerson(fg, { ...onFloor, hat: 'none' }, lying)); fg.save(); fg.translate(1322, 2); fg.scale(1, breathe(5)); soft(fg, [[-20, 0], [-22, -22], [0, -30], [40, -26], [58, -16], [56, 0]]); paint(fg, '#ff84c4', -20, -28, 76, 28); fg.restore(); } }
   else if (pillow) { shadow(h.x, 0, 21); at(h.x, 0, h.face, 1, () => drawPerson(fg, G.look, { ...cheerPose(time), ra: [1.6 + sin(time * 10) * 1.1, 2] }, pillowIn)); }
   else if (h.eat) { const b = bite(h); shadow(h.x, 0, 21); at(h.x, 0, h.face, 1, () => drawPerson(fg, G.look, { ...idlePose(time), ...b[0] }, b[1])); }
-  else if (s?.kind === 'look' && s.t > 1.1) { shadow(h.x, 0, 21); at(h.x, 0, h.face, 1, () => drawPerson(fg, G.look, { ...scaredPose(time), ...(s.t > 2.4 && s.t < 5.2 ? { la: [-2.2, -2.7], ra: [2.2, 2.7] } : {}) })); }
+  else if (s?.kind === 'look' && (s.mine ? s.t > 1.1 : s.t > 5.2 && h.vx === 0)) { shadow(h.x, 0, 21); at(h.x, 0, h.face, 1, () => drawPerson(fg, G.look, { ...scaredPose(time), ...(s.t > 2.4 && s.t < 5.2 ? { la: [-2.2, -2.7], ra: [2.2, 2.7] } : {}) })); }
   else drawHero(s && s.kind === 'sleep' ? { ...h, vx: 300, ground: true } : h, G.look, at, shadow, false, false);
   lamp(h.x, h.y - 60, 200, '#ffe2b8', .35 * on);
 }
