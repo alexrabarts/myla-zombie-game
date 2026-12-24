@@ -1,20 +1,26 @@
-# Myla's Zombie Mansion
+# Myla's Zombie Apocalypse
 
-A 2D cartoon browser game. Open `index.html`; there is nothing to install or build.
+A 2D cartoon browser game. Open `index.html` in a browser with WebGL 2. There is nothing to install or build.
+
+Beat every zombie, and the sun comes up. Then save 5 girls and 5 boys, the last of them across the water, to win.
 
 | Key | Action |
 |---|---|
 | ← → (or A D) | Walk |
 | J | Jump |
+| P | Punch, or use what is in your hand |
 | U (hold) | Go faster |
-| H | Punch (resume, while paused) |
-| T | Use the selected item |
-| 1–5 | Choose blaster, cage, hammer, sandwich, disco ball |
-| B | Build and shop, at home |
 | ↓ | Drop off a ledge |
-| 6 | Pause |
-| M | Save |
+| C | Finish your character |
+| Z / Q / N | Shop / upgrades / leave |
+| 2 (hold) | Talk: type for up to 20 seconds, and the game says it |
+| X | Save (keep playing, while paused) |
+| G | Pause |
 
-- `js/art.js` draws everything and holds no game state.
-- `js/game.js` holds the rules. The tuning numbers (prices, lives, day length, seal chance) are at the top.
-- Saves live in the browser's `localStorage`.
+- `js/gl.js`: the WebGL renderer (sky, lighting, water reflections, bloom, light rays).
+- `js/art.js`: people, zombies, pets and weapons.
+- `js/scenery.js`: houses, plants, ground and hills, painted once into sprites.
+- `js/game.js`: rules, input and interface. The tuning numbers are at the top.
+- `test/playthrough.js`: a bot that plays the whole game with every pet.
+
+Saves live in the browser's `localStorage`.

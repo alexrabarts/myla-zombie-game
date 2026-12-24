@@ -3,66 +3,55 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Myla's Zombie Mansion</title>
+<title>Myla's Zombie Apocalypse</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%239bd65f' stroke='%232a1836' stroke-width='8'/><circle cx='34' cy='42' r='14' fill='%23fff7b0'/><circle cx='68' cy='42' r='9' fill='%23fff7b0'/><circle cx='36' cy='44' r='5'/><circle cx='68' cy='43' r='4'/><path d='M28 72q22-14 44 2' fill='none' stroke='%232a1836' stroke-width='6'/></svg>">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<canvas id="view"></canvas>
+<canvas id="view"></canvas><canvas id="ui"></canvas>
+<div id="loading">Painting the world...</div>
+<div id="noGl" hidden>This game needs WebGL 2. Please open it in an up-to-date Chrome, Edge, Firefox or Safari.</div>
 
 <div id="hud" hidden>
-  <div class="left">
-    <div class="hearts"><b id="hName"></b><span id="hHero"></span></div>
-    <div class="hearts pet"><b id="hPetName"></b><span id="hPet"></span></div>
+  <div class="side"><div class="plate" id="hHero"></div><div class="plate small" id="hPet"></div></div>
+  <div class="mid"><div class="plate goal"><i id="bar"></i><span id="goal"></span></div></div>
+  <div class="side end"><div class="plate coins" id="coins"></div>
+    <div class="mini"><button data-tap="z">Shop (Z)</button><button data-tap="q">Upgrade (Q)</button><button data-tap="g">Pause (G)</button><button id="talk">Talk (hold 2)</button><button id="mute">Sound on</button></div>
   </div>
-  <div class="mid"><div id="clock"><i id="clockFill"></i><span id="clockText"></span></div><div id="goal"></div><div id="alarm" hidden></div></div>
-  <div class="right">
-    <div id="coins"></div>
-    <div id="crew"></div>
-    <div class="mini"><button data-tap="b">Build (B)</button><button data-tap="6">Pause (6)</button><button id="mute">Sound on</button></div>
-  </div>
+  <div id="hand" class="plate small"></div>
+  <div id="arrow" hidden></div>
 </div>
-<div id="hotbar" hidden></div>
 <div id="toasts" aria-live="polite"></div>
-<div id="touch" hidden>
-  <div><button data-hold="arrowleft">◀</button><button data-hold="arrowright">▶</button><button data-hold="arrowdown">▼</button></div>
-  <div><button data-hold="u">Fast</button><button data-hold="t">Use</button><button data-hold="h">Punch</button><button data-hold="j">Jump</button></div>
-</div>
+<div id="touch" hidden><div><button data-hold="arrowleft">◀</button><button data-hold="arrowright">▶</button><button data-hold="arrowdown">▼</button></div><div><button data-hold="u">Fast</button><button data-hold="p">Punch</button><button data-hold="j">Jump</button></div></div>
 
 <section id="title" class="screen">
-  <h1><small>Myla's</small>Zombie Mansion</h1>
-  <p>Save 10 scared people. Turn a little bungalow into a gigantic mansion.</p>
+  <h1><small>Myla's</small><span>Zombie Apocalypse</span></h1>
   <div class="row"><button class="big" id="btnNew">New game</button><button class="big alt" id="btnContinue" hidden>Continue</button></div>
 </section>
-
 <section id="create" class="screen" hidden>
-  <div class="panel creator">
-    <div class="stage"><canvas id="preview" width="640" height="760"></canvas><button id="btnRandom" type="button">Surprise me</button><div id="petPick"></div><button class="big" form="options">Play!</button></div>
-    <form id="options" autocomplete="off"></form>
+  <div class="panel maker">
+    <h2>Make your character</h2>
+    <input id="nameBox" maxlength="12" placeholder="Name" aria-label="Name" autocomplete="off">
+    <div id="options"></div>
+    <p id="petText"></p>
+    <div class="row"><button class="big alt" id="btnRandom">Surprise me</button><button class="big" data-tap="c">Finished! (C)</button></div>
   </div>
 </section>
-
 <section id="pause" class="screen" hidden>
   <div class="panel">
     <h2>Paused</h2>
-    <dl class="keys">
-      <dt>← →</dt><dd>Walk</dd><dt>J</dt><dd>Jump</dd><dt>U</dt><dd>Go faster (hold)</dd><dt>H</dt><dd>Punch</dd>
-      <dt>T</dt><dd>Use your item</dd><dt>1–5</dt><dd>Choose an item</dd><dt>B</dt><dd>Build and shop (at home)</dd><dt>↓</dt><dd>Drop off a ledge</dd>
-      <dt>M</dt><dd>Save your progress</dd><dt>6</dt><dd>Pause</dd>
-    </dl>
-    <div class="row"><button class="big" data-tap="h">Resume (H)</button><button class="big alt" data-tap="m">Save (M)</button></div>
+    <dl class="keys"><dt>← →</dt><dd>Walk</dd><dt>J</dt><dd>Jump</dd><dt>P</dt><dd>Punch, or use what is in your hand</dd><dt>U</dt><dd>Go faster (hold)</dd><dt>↓</dt><dd>Drop down</dd><dt>Z</dt><dd>Shop</dd><dt>Q</dt><dd>Upgrades</dd><dt>N</dt><dd>Leave the shop</dd><dt>2</dt><dd>Hold it to talk: type, and the game says it</dd><dt>X</dt><dd>Save your progress</dd><dt>G</dt><dd>Pause</dd></dl>
+    <button class="big" data-tap="x">Keep playing (X)</button>
   </div>
 </section>
+<section id="shop" class="screen" hidden><div class="panel wide"><header><h2 id="shopName"></h2><span id="shopCoins"></span><button data-tap="z">Shop (Z)</button><button data-tap="q">Upgrades (Q)</button><button data-tap="n">Leave (N)</button></header><div id="shopList"></div></div></section>
+<section id="say" class="screen low" hidden><div class="panel sayer"><h2>Say something! <span id="saySecs">20</span></h2><div class="time"><i id="sayBar"></i></div><div class="row"><input id="sayBox" maxlength="120" placeholder="Type here" aria-label="What to say" autocomplete="off"><button class="big" id="sayGo">Say it (Enter)</button></div></div></section>
+<section id="dead" class="screen" hidden><div class="panel"><h2>Out of lives!</h2><p id="deadText"></p><button class="big" data-tap="c">Start again (C)</button></div></section>
+<section id="won" class="screen low" hidden><div class="panel"><h2>You won!</h2><p id="wonText"></p><button class="big" data-tap="c">Play again (C)</button></div></section>
 
-<section id="shop" class="screen" hidden>
-  <div class="panel wide"><header><h2>Build and shop</h2><span id="shopCoins"></span><button data-tap="b">Close (B)</button></header><div id="shopList"></div></div>
-</section>
-
-<section id="dead" class="screen" hidden>
-  <div class="panel"><h2>Out of lives!</h2><p id="deadText"></p><button class="big" data-tap="h">Rejoin (H)</button></div>
-</section>
-
+<script src="js/gl.js"></script>
 <script src="js/art.js"></script>
+<script src="js/scenery.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>
