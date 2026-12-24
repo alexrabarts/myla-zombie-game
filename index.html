@@ -29,6 +29,7 @@
   <div id="arrow" hidden></div>
 </div>
 <div id="toasts" aria-live="polite"></div>
+<button id="doIt" class="big alt" data-tap="e" hidden></button>
 <div id="touch" hidden>
   <div id="stick"><i></i></div>
   <button id="btnPunch" data-hold="p">Punch</button><button id="btnJump" data-hold="j">Jump</button>
@@ -50,19 +51,21 @@
 <section id="pause" class="screen" hidden>
   <div class="panel">
     <h2>Paused</h2>
-    <dl class="keys forTouch"><dt>Left thumb</dt><dd>Slide to walk. Slide further to run.</dd><dt>Tap</dt><dd>Punch, or use what is in your hand. Hold the button to keep going.</dd><dt>Swipe up</dt><dd>Jump</dd><dt>Swipe down</dt><dd>Drop down</dd></dl>
-    <dl class="keys forKeys"><dt>← →</dt><dd>Walk</dd><dt>J</dt><dd>Jump</dd><dt>P</dt><dd>Punch, or use what is in your hand</dd><dt>U</dt><dd>Go faster (hold)</dd><dt>↓</dt><dd>Drop down</dd><dt>Z</dt><dd>Shop</dd><dt>Q</dt><dd>Upgrades</dd><dt>N</dt><dd>Leave the shop</dd><dt>2</dt><dd>Hold it to talk: type, and the game says it</dd><dt>X</dt><dd>Save your progress</dd><dt>G</dt><dd>Pause</dd></dl>
+    <dl class="keys forTouch"><dt>Left thumb</dt><dd>Slide to walk. Slide further to run.</dd><dt>Tap</dt><dd>Punch, or use what is in your hand. Hold the button to keep going.</dd><dt>Swipe up</dt><dd>Jump</dd><dt>Swipe down</dt><dd>Drop down</dd><dt>Yellow button</dt><dd>Go in, buy, feed, eat or sleep. It shows when you are close.</dd></dl>
+    <dl class="keys forKeys"><dt>← →</dt><dd>Walk</dd><dt>J</dt><dd>Jump</dd><dt>P</dt><dd>Punch, or use what is in your hand</dd><dt>U</dt><dd>Go faster (hold)</dd><dt>↓</dt><dd>Drop down</dd><dt>E</dt><dd>Go in, buy, feed, eat or sleep</dd><dt>Z</dt><dd>Shop</dd><dt>Q</dt><dd>Upgrades</dd><dt>N</dt><dd>Leave the shop</dd><dt>2</dt><dd>Hold it to talk: type, and the game says it</dd><dt>X</dt><dd>Save your progress</dd><dt>G</dt><dd>Pause</dd></dl>
     <button class="big" data-tap="x">Keep playing<kbd> (X)</kbd></button> <button id="btnMenu">Save and choose a game</button>
   </div>
 </section>
 <section id="shop" class="screen" hidden><div class="panel wide"><header><h2 id="shopName"></h2><span id="shopCoins"></span><button data-tap="z">Shop<kbd> (Z)</kbd></button><button data-tap="q">Upgrades<kbd> (Q)</kbd></button><button data-tap="n">Leave<kbd> (N)</kbd></button></header><div id="shopList"></div></div></section>
 <section id="say" class="screen low" hidden><div class="panel sayer"><h2>Say something! <span id="saySecs">20</span></h2><div class="time"><i id="sayBar"></i></div><div class="row"><input id="sayBox" maxlength="120" placeholder="Type here" aria-label="What to say" autocomplete="off"><button class="big" id="sayGo">Say it<kbd> (Enter)</kbd></button></div></div></section>
 <section id="dead" class="screen" hidden><div class="panel"><h2>Out of lives!</h2><p id="deadText"></p><button class="big" data-tap="c">Start again<kbd> (C)</kbd></button></div></section>
-<section id="won" class="screen low" hidden><div class="panel"><h2>You won!</h2><p id="wonText"></p><button class="big" data-tap="c">Play again<kbd> (C)</kbd></button></div></section>
+<section id="won" class="screen low" hidden><div class="panel"><h2 id="wonHead">You won!</h2><p id="wonText"></p><button class="big" id="wonGo" data-tap="c">Play again<kbd> (C)</kbd></button></div></section>
+<section id="chapter" class="screen" hidden><h1><small>Chapter Two</small></h1><p>You had the best sleepover ever!</p><button class="big" data-tap="c">Wake up<kbd> (C)</kbd></button></section>
 
 <script src="js/gl.js"></script>
 <script src="js/art.js"></script>
 <script src="js/scenery.js"></script>
+<script src="js/house.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

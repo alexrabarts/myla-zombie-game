@@ -9,6 +9,7 @@ const from = (list, r) => list[floor(r() * list.length)];
 const shCache = {};
 function sh(hex, k) {
   k = Math.round(k * 50) / 50; const id = hex + k; if (shCache[id]) return shCache[id];
+  if (hex.length === 4) hex = hex.replace(/[^#]/g, '$&$&');
   const v = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), to = k > 0 ? [255, 246, 214] : [26, 14, 66], a = min(1, abs(k));
   return (shCache[id] = '#' + v.map((c, i) => Math.round(c + (to[i] - c) * a).toString(16).padStart(2, '0')).join(''));
 }
@@ -237,6 +238,39 @@ function drawPet(c, kind, ph, moving, mood, atk = 0, t = 0) {
     c.translate(0, -hop * 6); c.rotate(s * .05); soft(c, [[-26, -10], [-44, -18], [-41, -5], [-46, 2], [-26, -2]]); paint(c, D, -45, -17, 22, 19); soft(c, [[-32, -8], [-12, -26], [4, -36], [24, -34], [27, -12], [14, 0], [-14, 0], [-32, -2]]); paint(c, W, -30, -36, 56, 36); for (const [x, y] of [[-16, -13], [-8, -20], [-20, -7]]) { oval(c, x, y, 3, 2); fill(c, D); }
     soft(c, [[-4, -64], [22, -65], [36, -48], [28, -30], [2, -30], [-10, -46]]); paint(c, W, -7, -64, 42, 34); soft(c, [[10, -46], [24, -48], [32, -40], [24, -32], [10, -33]]); fill(c, '#fff'); E(6, -48, 7.4, '#2b1c46'); E(25, -48, 6.8, '#2b1c46'); cheek(-1, -39); cheek(31, -39); soft(c, [[14, -43], [21, -43], [17.5, -38]]); fill(c, '#2b1c46'); line(c, '#2b1c46', 1.6, [[13, -36], [15.5, -34, 17.5, -37], [20, -34, 22, -36]]);
     for (const y of [-40, -37]) { line(c, '#8795b5', 1.1, [[9, y], [-1, y + 2]]); line(c, '#8795b5', 1.1, [[26, y], [36, y + 2]]); } ribbon(c, 4, -64, 1, '#ff5fa8'); oval(c, 14, -3, 14, 5.4, .3 + s * .3); paint(c, D, 0, -8, 28, 11);
+  }
+  c.restore();
+}
+
+/* ---------- monsters (chapter two) ---------- */
+const MONSTER_COLS = { blob: ['#4fd6b0', '#ff84c4', '#8fd84a'], furry: ['#7a6cff', '#ff9a4a', '#4db8e8'], bat: ['#9a5ce0', '#e0588f', '#5a78e0'], beast: ['#b0408f'] };
+// how: '' while walking, 'wind' before it strikes, 'stun' when hit, 'ko' when beaten.
+function drawMonster(c, kind, col, ph, t, how = '') {
+  const up = how === 'wind' ? 1 : 0, d = '#2b1c46';
+  const E = (x, y, r, iris) => { if (how === 'ko' || how === 'stun') { for (const k of [-1, 1]) line(c, d, 2.6, [[x - r * .6, y - r * .6 * k], [x + r * .6, y + r * .6 * k]]); } else { circ(c, x, y, r * 1.18); fill(c, sh(col, -.4)); eye(c, x, y, r, iris, r * .22); } };
+  const fang = (x, y, h, w = 4) => { poly(c, [[x - w, y], [x + w, y], [x, y + h]]); fill(c, '#fff6d0'); };
+  c.save();
+  if (kind === 'blob') {
+    const q = sin(ph * 2) * .09; c.scale(1 + q, 1 - q);
+    for (const [x, a] of [[-12, -.3], [14, .3]]) { line(c, sh(col, -.6), 7, [[x, -64], [x + a * 20, -84, x + a * 44 + sin(t * 5 + x) * 3, -90]]); line(c, col, 4, [[x, -64], [x + a * 20, -84, x + a * 44 + sin(t * 5 + x) * 3, -90]]); circ(c, x + a * 44 + sin(t * 5 + x) * 3, -91, 5.5); paint(c, '#ffe27a', x + a * 44 - 5, -96, 11, 11, 1.6); }
+    for (const k of [-1, 1]) { const P = [[k * 24, -34], [k * 40, -34 - up * 20, k * 42, -22 - up * 44]]; line(c, sh(col, -.65), 14, P); line(c, col, 10, P); }
+    soft(c, [[-34, 4], [-38, -28], [-24, -66], [0, -78], [24, -66], [38, -28], [34, 4], [18, -2], [6, 6], [-8, -2], [-20, 6]]); paint(c, col, -34, -74, 68, 76, 2.4);
+    for (const [x, y, r] of [[-20, -20, 5], [-24, -36, 3], [24, -14, 4], [-14, -62, 4]]) { oval(c, x, y, r * 1.3, r); fill(c, sh(col, -.24)); } soft(c, [[-26, -42], [-18, -62], [-6, -68], [-14, -50]]); fill(c, 'rgba(255,255,255,.4)');
+    E(7, -45, 14, '#e45b3c'); soft(c, [[-12, -24], [8, -27], [28, -23], [20, -8], [6, -5], [-6, -9]]); paint(c, '#5a1f4a', -10, -26, 36, 20, 1.8); fang(-1, -24, 9); fang(17, -24, 9);
+  } else if (kind === 'bat') {
+    const f = sin(t * 13) * .55 + (up ? -.5 : 0);
+    for (const k of [-1, 1]) { c.save(); c.translate(k * 12, -46); c.scale(k, 1); c.rotate(-f * .8 - .15); c.beginPath(); c.moveTo(0, -8); c.quadraticCurveTo(24, -36, 56, -26); c.quadraticCurveTo(48, -14, 50, 2); c.quadraticCurveTo(38, -6, 33, 10); c.quadraticCurveTo(22, 0, 16, 14); c.quadraticCurveTo(8, 4, 0, 10); c.closePath(); paint(c, sh(col, -.2), 0, -32, 54, 44); for (const [x, y] of [[50, 2], [33, 10], [16, 14]]) line(c, sh(col, -.55), 1.8, [[4, -6], [x * .6, -14, x, y]]); c.restore(); }
+    for (const k of [-1, 1]) { poly(c, [[k * 5, -62], [k * 17, -88], [k * 21, -56]]); paint(c, col, k * 5 - 8, -86, 24, 30); poly(c, [[k * 9, -64], [k * 16, -79], [k * 17, -60]]); fill(c, '#ffb3c6'); oval(c, k * 8, -21, 6, 4); paint(c, '#ffc93a', k * 8 - 6, -25, 12, 8, 1.6); }
+    circ(c, 0, -46, 24); paint(c, col, -24, -70, 48, 48, 2.4); oval(c, 4, -36, 13, 11); fill(c, sh(col, .35)); E(-4, -52, 8, '#ffb03a'); E(14, -52, 7.4, '#ffb03a'); line(c, d, 2.2, [[-3, -38], [5, -34, 15, -39]]); fang(1, -37, 9, 3); fang(10, -37, 9, 3);
+  } else {
+    const big = kind === 'beast', s = sin(ph) * 5;
+    for (const [x, k] of [[-13, 1], [13, -1]]) { oval(c, x + s * k, -5, 13, 7); paint(c, sh(col, -.2), x - 13 + s * k, -12, 26, 14); for (const q of [4, 9]) { oval(c, x + q + s * k, -2, 3, 2.4); fill(c, '#fff6d0'); } }
+    for (const k of [-1, 1]) { const P = [[k * 24, -50], [k * 44, -44 - up * 26, k * (40 + s * .4), -20 - up * 58]]; line(c, sh(col, -.65), 17, P); line(c, sh(col, -.08), 13, P); const [, , x, y] = P[1]; for (const q of [-5, 0, 5]) { poly(c, [[x + q - 2, y], [x + q + 2, y], [x + q, y + (up ? -12 : 12)]]); fill(c, '#fff6d0'); } }
+    for (const k of [-1, 1]) { soft(c, [[k * 10, -82], [k * 26, -90], [k * 30, -112], [k * 38, -96], [k * 30, -76]]); paint(c, '#fff0c8', k * 10 - 14, -112, 34, 36); }
+    c.beginPath(); for (let i = 0; i < 44; i++) { const a = i / 44 * TAU, r = (i % 2 ? .87 : 1.02) + sin(i * 5.3) * .03; c.lineTo(sin(a) * 33 * r, -47 - cos(a) * 44 * r); } c.closePath(); paint(c, col, -32, -90, 64, 86, 2.4);
+    for (let i = 0; i < 9; i++) { const x = -22 + (i * 17) % 46, y = -14 - (i * 23) % 60; line(c, sh(col, i % 2 ? .28 : -.3), 2, [[x, y], [x + 3, y + 5]]); } oval(c, 6, -24, 17, 15); fill(c, sh(col, .38));
+    if (big) { E(-7, -62, 8, '#d23a5a'); E(8, -72, 9, '#d23a5a'); E(22, -61, 7.4, '#d23a5a'); } else { E(-3, -64, 9, '#3fa566'); E(17, -63, 8, '#3fa566'); }
+    soft(c, [[-12, -48], [6, -51], [27, -47], [20, -32], [6, -29], [-6, -33]]); paint(c, '#5a1f4a', -10, -50, 36, 20, 1.8); for (const x of [-4, 6, 16]) fang(x, -48.5, 8, 3.4); fang(1, -32, -7, 3); fang(12, -32, -7, 3); if (big) drawHat(c, 'crown');
   }
   c.restore();
 }
