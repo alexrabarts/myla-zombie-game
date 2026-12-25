@@ -245,7 +245,7 @@ function updatePads(dt) { for (const p of PADS) { const x = p.x0 + (p.amp ? sin(
 // Alone, a menu stops the game. With a friend it goes on.
 const running = () => mode === 'play' || (net.on && !G.run && ['pause', 'shop', 'say', 'dead', 'friend', 'chat', 'map'].includes(mode));
 function update(dt) {
-  if (G.run) return updateRun(dt); if ((G.runT = (G.runT || 0) + 1) % 5 === 0) idleJob();
+  if (G.run) return updateRun(dt); if ((G.runT = (G.runT || 0) + 1) % (frameMs < 20 ? 5 : 20) === 0) idleJob(); // menus paint most of it; see frame()
   updateFx(dt); updatePads(dt); const h = G.hero, pet = G.petE;
   if (G.cine) { // the camera flies home and you watch the house grow
     const was = G.cine.t; G.cine.t -= dt; if (!G.cine.done && G.cine.t < 2.7) { G.cine.done = true; G.house++; flash = .8; G.shake = 8; sfx.build(); const H = HOUSES[G.house - 1]; for (let i = 0; i < 14; i++) burst(HOME - H.w / 2 + H.w * i / 13, -Math.random() * H.floors * 104, 14, [...GOLD, ...MAGIC], 380); toast(`Welcome to your ${H.name}! Zombies now give ${COIN[G.house - 1]} coins.`, 5); }
@@ -484,17 +484,21 @@ $('mute').onclick = e => { muted = !muted; if (muted && 'speechSynthesis' in win
 $('btnNew').onclick = () => { net.want = ''; openCreator(); }; $('btnFriend').onclick = $('btnFriend2').onclick = showFriend; $('btnHost').onclick = () => hostRoom(); $('btnJoin').onclick = () => joinRoom($('codeBox').value); $('friendGo').onclick = () => setMode('play'); $('friendLeave').onclick = () => { if (net.peer) { hangUp(); if (net.back === 'play') return setMode('play'); } setMode(net.back); }; $('wonRun').onclick = () => { setMode('play'); G.zombies = []; G.lap = 0; startRun(); }; $('btnMenu').onclick = () => setMode('title'); $('btnRandom').onclick = () => { look = makeLook(floor(Math.random() * 1e5), Math.random() < .5); buildCreator(); };
 
 /* ---------- loop ---------- */
-let last = performance.now(), times = [], before = 0, settled = false;
+let frameMs = 16, last = performance.now(), times = [], before = 0, rest = 0, gap = 1800;
+const SPEED_KEY = 'zombie-apocalypse-speed', setQuality = q => { quality = clamp(q, .49, 1); resize(); try { localStorage.setItem(SPEED_KEY, JSON.stringify({ q: quality, at: Date.now() })); } catch { /* it is measured again next time */ } };
+{ const s = readJson(SPEED_KEY, null); if (s && Number.isFinite(s.q) && Date.now() - s.at < 864e5) quality = clamp(s.q, .49, 1); } // a reload starts with the size that worked, for a day
 // A slow tablet gets a smaller picture, but only if that really is faster: some devices cap the frame rate (a low battery mode, for example).
+// A busy moment can give the wrong answer, so it looks again later, and waits longer each time.
 function watchSpeed(ms) {
-  if (settled || ms > 250) return; times.push(ms); if (times.length < 120) return;
+  if (ms > 250) return; if (rest > 0) { rest--; return; } times.push(ms); if (times.length < 120) return;
   const mid = times.sort((a, b) => a - b)[60]; times = [];
-  if (before && mid > before * .88) { quality = min(1, quality + .17); settled = true; return resize(); }
-  if (mid < 22 || quality < .6) { settled = mid >= 22; before = 0; return; }
-  before = mid; quality -= .17; resize();
+  if (before && mid > before * .88) { before = 0; rest = gap; gap *= 3; return setQuality(quality + .17); }
+  if (mid < 22 || quality < .6) { before = 0; return; }
+  before = mid; setQuality(quality - .17);
 }
 function frame(now) {
   if (mode === 'play') { watchSpeed(now - last); if ((storeT += now - last) > 4000) { storeT = 0; store(); } }
+  frameMs = now - last; if (mode !== 'play' && mode !== 'won' && !net.on) idleJob(); // paints the other places while a menu is open, so that play stays smooth
   const dt = clamp((now - last) / 1000, .001, .033); last = now; const still = ['pause', 'shop', 'dead', 'say', 'chapter', 'friend', 'chat', 'map'].includes(mode) && !(net.on && running()); if (!still) time += dt; netTick(now, dt);
   if (running()) update(dt); else if (mode === 'won') updateWin(dt); else if (!still) { updateFx(dt); updatePads(dt); }
   if (mode === 'say') { sayT -= dt; $('sayBar').style.width = `${sayT * 5}%`; $('saySecs').textContent = Math.ceil(sayT); if (sayT <= 0) finishSay(); }

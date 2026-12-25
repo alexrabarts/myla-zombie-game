@@ -49,6 +49,7 @@ On a tablet: slide the left thumb to walk (further to run), tap or hold Punch to
 - `test/double-jump.js`: a second press in the air lifts you once more, and only once.
 - `test/voice.js`: the game picks a female voice on an iPad, a Mac, Windows and Android.
 - `test/unlock.js`: missions open one at a time in each place, and never run out early.
+- `test/speed.js`: the picture size on slow devices, and painting ahead on the title screen.
 - `test/tablet.js`: typing, two-finger taps, and handing in the baby bunny by day, at dusk and at night.
 - `test/together*.js`: two copies of the game in one page, joined by a real room code.
 

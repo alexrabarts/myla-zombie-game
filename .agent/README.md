@@ -39,3 +39,5 @@ iPad typing and taps (`test/tablet.js` guards these; it cannot show a real iPad 
 - Every text box has `autocorrect="off"` and `spellcheck="false"`.
 
 People who hide at dusk still open the door when you have a finished mission for them (`waiting()`). A found thing goes to both players (`found`), so either can hand it in. A player without a name is "You" only on their own screen; `friendName()` makes it "Friend" on the other. `#room=CODE` in the address joins a room (`fromLink()`), and the QR code holds that address.
+
+Frame rate: every reload has to paint 291 sprites again. `frame()` does that on the title screen and in menus; in play it goes slowly. `watchSpeed()` picks the picture size, looks again later, and keeps the answer for a day. Before you blame the code for a steady 30, look at the battery: a browser can hold the rate at 30 when the battery is low.
