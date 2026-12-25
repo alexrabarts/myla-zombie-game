@@ -33,8 +33,8 @@ input { font:inherit; font-size:19px; color:var(--night); background:var(--cream
 .sayer { width:min(640px,94vw); } .sayer .row { flex-wrap:nowrap; } .time { height:10px; border-radius:5px; background:#0c0a28; margin-bottom:14px; overflow:hidden; } .time i { display:block; height:100%; background:var(--gold); }
 @media (max-width:760px) { .maker { width:62vw; } .plate { font-size:13px; } .plate svg { width:14px; height:13px; } .mini button { padding:4px 6px !important; font-size:11px !important; } }
 @media (prefers-reduced-motion:reduce) { #toasts div,#arrow,.lucky { animation:none; } }
-#won .panel { display:grid; grid-template-columns:auto 1fr auto; gap:20px; align-items:center; max-width:min(980px,96vw); padding:14px 24px; text-align:left; } #won h2,#won p { margin:0; } #won { padding-bottom:16px; }
-@media (max-width:760px) { #won .panel { grid-template-columns:1fr; gap:8px; } }
+#won .panel { display:grid; grid-template-columns:auto 1fr auto; gap:20px; align-items:center; max-width:min(980px,96vw); padding:14px 24px; text-align:left; } #won h2,#won p { margin:0; } #won { padding-bottom:16px; } #won .panel:has(#wonRun:not([hidden])) { grid-template-columns:auto 1fr auto auto; } .run #stick, .run #arrow, .run #hand { display:none; }
+@media (max-width:760px) { #won .panel, #won .panel:has(#wonRun:not([hidden])) { grid-template-columns:1fr; gap:8px; } }
 
 /* ---------- touch ---------- */
 html,body { position:fixed; inset:0; width:100%; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; overscroll-behavior:none; }

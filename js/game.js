@@ -55,13 +55,13 @@ const keys = {}, cam = { x: HOME, y: 0, z: 1 };
 let look = { ...makeLook(6, true), hat: 'none' }, heroName = '', petPick = 'bunny';
 let G = newGame();
 function newGame(s = {}) {
-  const g = { id: `${Date.now()}-${floor(Math.random() * 1e6)}`, coins: 0, house: 1, ups: { power: 0, hearts: 0, shoes: 0, pet: 0 }, own: ['fist'], weapon: 'fist', beaten: [], saved: [], pet: petPick, name: heroName || 'You', look: { ...look }, told: {}, chapter: 1, step: '', bag: {}, fed: {}, ate: 0, ...s };
+  const g = { id: `${Date.now()}-${floor(Math.random() * 1e6)}`, coins: 0, house: 1, ups: { power: 0, hearts: 0, shoes: 0, pet: 0 }, own: ['fist'], weapon: 'fist', beaten: [], saved: [], pet: petPick, name: heroName || 'You', look: { ...look }, told: {}, chapter: 1, step: '', bag: {}, fed: {}, ate: 0, lap: 0, ...s };
   if (g.saved.length === 10 && !g.step) g.step = 'feed';
   g.hero = { x: HOME + 190, y: 0, vx: 0, vy: 0, face: 1, w: 28, h: 88, hp: 5 + g.ups.hearts, inv: 0, atk: 0, cd: 0, ph: 0, ground: true, down: 0, safe: [HOME + 190, 0] };
   g.petE = { x: HOME + 130, y: 0, face: 1, hp: s.petHp ?? PET_LIVES, inv: 0, atk: 0, cd: 0, ph: 0, sp: 0 };
   g.people = PEOPLE.map(p => ({ ...p, x: p.hx, y: p.hy, face: -1, ph: p.id, sp: 0, state: g.step ? 'home' : g.saved.includes(p.id) ? 'follow' : 'hiding' }));
   g.zombies = foes(g.chapter).map(makeZombie).filter(z => !g.beaten.includes(z.id));
-  Object.assign(g, { shots: [], drops: [], bits: [], words: [], trail: [], cine: null, scene: null, inside: false, act: null, say: null, shake: 0 }); return g;
+  Object.assign(g, { shots: [], drops: [], bits: [], words: [], trail: [], cine: null, scene: null, inside: false, act: null, say: null, shake: 0, run: null }); return g;
 }
 function makeZombie({ x, kind }, id) {
   const K = { plain: [4, 78, 1], quick: [3, 132, .86], big: [12, 52, 1.36], king: [170, 62, 1.85], blob: [5, 92, 1.08], furry: [9, 66, 1.28], bat: [3, 122, .95], beast: [260, 66, 1.95] }[kind], boss = kind === 'king' || kind === 'beast', mon = MONSTER_COLS[kind];
@@ -101,7 +101,7 @@ function writeSaves(all) { try { localStorage.setItem(KEY, JSON.stringify(all.sl
 let lastStored = '', storeT = 0;
 function store(change) {
   if (!['play', 'pause', 'shop', 'say'].includes(mode) || G.scene || (G.cine && !G.cine.done)) return true; // the coins for a house are spent before it is built
-  const s = { v: 2, id: G.id, petHp: G.petE.hp, saved: following().map(p => p.id) }; for (const k of ['coins', 'house', 'ups', 'own', 'weapon', 'beaten', 'pet', 'name', 'look', 'told', 'chapter', 'step', 'bag', 'fed', 'ate']) s[k] = G[k];
+  const s = { v: 2, id: G.id, petHp: G.petE.hp, saved: following().map(p => p.id) }; for (const k of ['coins', 'house', 'ups', 'own', 'weapon', 'beaten', 'pet', 'name', 'look', 'told', 'chapter', 'step', 'bag', 'fed', 'ate', 'lap']) s[k] = G[k];
   Object.assign(s, change); const text = JSON.stringify(s); if (text === lastStored) return true;
   const ok = writeSaves([{ ...s, at: Date.now() }, ...loadSaves().filter(o => o.id !== G.id)]); if (ok) lastStored = text; return ok;
 }
@@ -109,7 +109,7 @@ function save() { lastStored = ''; if (store()) { toast('Progress saved!', 2); s
 function storeSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify({ muted, look, petPick, heroName })); } catch { /* the game still works without them */ } }
 function showSaves() {
   $('saves').replaceChildren(...loadSaves().map((s, i) => { const b = document.createElement('button'), n = foes(s.chapter).length - s.beaten.length, d = document.createElement('small'); b.className = i ? '' : 'big go'; b.textContent = `Play ${s.name === 'You' ? 'my game' : s.name}`;
-    d.textContent = `${(PETS[s.pet] || PETS.bunny).name}, ${s.coins} coins, ${{ feed: 'everyone is hungry', bed: 'time for a sleepover', look: 'chapter two', fight: `chapter two, ${n} left` }[s.step] || (n ? `${n} zombies left` : `${s.saved.length} of 10 saved`)}`; b.append(d); b.onclick = () => start(s); return b; }));
+    d.textContent = `${(PETS[s.pet] || PETS.bunny).name}, ${s.coins} coins, ${{ feed: 'everyone is hungry', bed: 'time for a sleepover', look: 'chapter two', fight: `chapter two, ${n} left`, run: 'chapter three, run home!' }[s.step] || (n ? `${n} zombies left` : `${s.saved.length} of 10 saved`)}`; b.append(d); b.onclick = () => start(s); return b; }));
 }
 function setMode(m) {
   if (mode === 'play' && ['pause', 'shop', 'say', 'title'].includes(m) || mode === 'shop') store(); if (m === 'title') { store(); showSaves(); } if (m === 'title' || m === 'create') { $('toasts').innerHTML = ''; if (net.peer) hangUp(); }
@@ -119,7 +119,7 @@ function setMode(m) {
 }
 const WAKE = 'What is that noise? Look out of the window. (E)', HUNGRY = 'Everyone is hungry! Buy food and drinks at the market next to your house, then go inside and feed them. (E)';
 function start(s) {
-  G = newGame(s); hudCache = {}; $('toasts').innerHTML = ''; setMode('play'); dawn = targetDawn(); flash = .6;
+  if (G.run) endRun(); G = newGame(s); hudCache = {}; $('toasts').innerHTML = ''; setMode('play'); dawn = targetDawn(); flash = .6; if (G.step === 'run') return startRun(true);
   if (G.step === 'look') goIn(BED - 130);
   toast(G.step === 'look' ? WAKE : G.step === 'feed' ? HUNGRY : G.beaten.length || G.step ? `Welcome back, ${G.name}!` : `Beat every zombie, ${G.name}! Then the sun comes up and you can save the people.`, 7);
   if (touchOn) setTimeout(() => { if (mode === 'play') once('touch', 'Slide your left thumb to walk. Tap to punch. Swipe up to jump, and again in the air to go higher.', 9); }, 1500);
@@ -240,10 +240,11 @@ function hurt(e, n = 1, soft) {
 }
 // Losing starts the fight you were in again. A finished part of the story stays finished.
 const afresh = () => (net.on ? {} : G.step === '' ? { beaten: [], saved: [] } : G.step === 'fight' ? { beaten: [] } : {});
-function die() { const lost = min(DEATH_COST, G.coins); G.coins -= lost; store({ ...afresh(), petHp: PET_LIVES }); $('deadText').textContent = net.on ? `You and your pet are both out of lives. You lost ${lost} coins. ${mate.name} is still playing, so go back and help!` : `You and your pet are both out of lives. You lost ${lost} coins${G.step === '' || G.step === 'fight' ? `, and the ${G.chapter === 2 ? 'zombies and monsters' : 'zombies'} are back` : ''}. You keep your house and your things.`; setMode('dead'); }
+function die() { const lost = min(DEATH_COST, G.coins); G.coins -= lost; store({ ...afresh(), petHp: PET_LIVES }); $('deadText').textContent = net.on && !G.run ? `You and your pet are both out of lives. You lost ${lost} coins. ${mate.name} is still playing, so go back and help!` : G.run ? `The giant monster caught you! You lost ${lost} coins. You start again at the last corner.` : `You and your pet are both out of lives. You lost ${lost} coins${G.step === '' || G.step === 'fight' ? `, and the ${G.chapter === 2 ? 'zombies and monsters' : 'zombies'} are back` : ''}. You keep your house and your things.`; setMode('dead'); }
 function restart() {
+  if (G.run) return startRun(true);
   if (net.on) { const h = G.hero; h.hp = maxHp(); h.inv = 3; h.down = 0; G.petE.hp = PET_LIVES; if (!G.inside) moveTo(HOME); return setMode('play'); }
-  const s = { saved: following().map(p => p.id) }; for (const k of ['id', 'coins', 'house', 'ups', 'own', 'weapon', 'pet', 'name', 'look', 'told', 'chapter', 'step', 'bag', 'fed', 'ate', 'beaten']) s[k] = G[k]; start({ ...s, ...afresh() }); }
+  const s = { saved: following().map(p => p.id) }; for (const k of ['id', 'coins', 'house', 'ups', 'own', 'weapon', 'pet', 'name', 'look', 'told', 'chapter', 'step', 'bag', 'fed', 'ate', 'beaten', 'lap']) s[k] = G[k]; start({ ...s, ...afresh() }); }
 
 // Both players can be chased, but not in the house, in a menu or while a pet brings them back.
 const targets = () => [!G.inside && (mode === 'play' || !net.on) && G.hero, mate && !mate.inside && !mate.busy && mate.hero].filter(e => e && e.hp > 0 && e.x < SEA0);
@@ -272,11 +273,12 @@ function updateFx(dt) {
 }
 function updatePads(dt) { for (const p of PADS) { const x = p.x0 + (p.amp ? sin(time * .9 + p.i) * p.amp : 0); p.vx = dt ? (x - p.x) / dt : 0; p.x = x; p.dip = max(0, (p.dip || 0) - dt * 2); p.y = p.y0 + (p.type === 'isle' ? 0 : sin(time * 1.7 + p.i * 2) * 2.5 + sin(p.dip * PI) * 6); } }
 // Alone, a menu stops the game. With a friend it goes on.
-const running = () => mode === 'play' || (net.on && ['pause', 'shop', 'say', 'dead', 'friend'].includes(mode));
+const running = () => mode === 'play' || (net.on && !G.run && ['pause', 'shop', 'say', 'dead', 'friend'].includes(mode));
 function rescue(p, by) {
   p.by = by; p.state = 'follow'; p.sp = 0; G.coins += COIN[G.house - 1] * 2; flash = .25; sfx.happy(); word(p.x, p.y - 125, 'Thank you!', '#fff'); burst(p.x, p.y - 50, 50, PARTY, 420); const m = following().length; if (m === 10) win(); else toast(m === 5 && !G.people.slice(0, 5).some(q => q.state === 'hiding') ? 'The last five are across the water. Jump over on the pads!' : `${by ? `${mate.name} saved` : 'You saved'} ${p.name}! ${10 - m} to go.`, 5);
 }
 function update(dt) {
+  if (G.run) return updateRun(dt); if (G.step === 'fight' && (G.runT = (G.runT || 0) + 1) % 6 === 0) runJob();
   updateFx(dt); updatePads(dt); const h = G.hero, pet = G.petE;
   if (G.cine) { // the camera flies home and you watch the house grow
     const was = G.cine.t; G.cine.t -= dt; if (!G.cine.done && G.cine.t < 2.7) { G.cine.done = true; G.house++; flash = .8; G.shake = 8; sfx.build(); const H = HOUSES[G.house - 1]; for (let i = 0; i < 14; i++) burst(HOME - H.w / 2 + H.w * i / 13, -Math.random() * H.floors * 104, 14, [...GOLD, ...MAGIC], 380); toast(`Welcome to your ${H.name}! Zombies now give ${COIN[G.house - 1]} coins.`, 5); }
@@ -308,7 +310,7 @@ function update(dt) {
   if (!G.inside || net.on) G.zombies = G.zombies.filter(z => updateZombie(z, dt)); if (!running()) return;
   G.shots = G.shots.filter(s => { s.t -= dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.kind !== 'bone' && s.kind !== 'shoe' && Math.random() < dt * 60) G.bits.push({ x: s.x, y: s.y, vx: 0, vy: 0, r: 3, col: from(MAGIC, Math.random), t: .5, glow: true, grav: 60 }); const z = G.zombies.find(z => z.state !== 'ko' && abs(z.x - s.x) < 24 * z.size && s.y > z.y - 104 * z.size && s.y < z.y + 4); if (z) { burst(s.x, s.y, 12, MAGIC, 240); if (!s.ghost) hit(z, s.dmg, Math.sign(s.vx) || 1); return false; } return s.t > 0; });
   G.drops = G.drops.filter(c => { c.t += dt; if (c.t < .7) { c.vy += 1500 * dt; c.x += c.vx * dt; c.y = min(-8, c.y + c.vy * dt); return true; } const dx = h.x - c.x, dy = h.y - 46 - c.y, d = Math.hypot(dx, dy); if (d < 36) { G.coins += c.val; sfx.coin(); burst(h.x, h.y - 50, 3, GOLD, 120); return false; } const v = min(d / dt, 480 + c.t * 520); c.x += dx / d * v * dt; c.y += dy / d * v * dt; return true; });
-  if (G.chapter === 2 && !G.zombies.length && G.step === 'fight' && (!G.inside || net.on)) return win(); if (G.inside) updateRoom(dt); G.act = findAct();
+  if (G.chapter === 2 && !G.zombies.length && G.step === 'fight' && (!G.inside || net.on)) return startRun(); if (G.inside) updateRoom(dt); G.act = findAct();
   if (!G.inside) for (const p of G.people) if (p.state === 'hiding' && abs(p.x - h.x) < 50 && abs(p.y - h.y) < 60) {
     if (left()) { once('wait', `${p.name} is too scared to move. Beat every zombie first!`, 4); continue; }
     share({ k: 'save', id: p.id }); rescue(p); if (mode !== 'play') return;
@@ -319,20 +321,21 @@ let winT = 0, winSaid = false;
 function win() { const more = G.chapter === 1; if (G.inside) { G.inside = false; cam.x = HOME; } if (more) { G.step = 'feed'; G.inside = false; store(); } setMode('won'); $('won').hidden = true; winT = 0; flash = 1; sfx.win(); G.words = []; G.trail = []; G.hero.x = HOME - 34; G.hero.y = 0; G.hero.face = 1; G.petE.x = HOME + 44; G.petE.y = 0; G.petE.hp = max(1, G.petE.hp); G.hero.inv = G.petE.inv = G.hero.atk = G.hero.vx = 0; G.hero.ground = true; G.people.forEach((p, i) => { p.x = HOME + (i < 5 ? -390 + i * 66 : 126 + (i - 5) * 66); p.y = 0; p.face = i < 5 ? 1 : -1; }); if (!more) writeSaves(loadSaves().filter(s => s.id !== G.id)); }
 function afterParty() { for (const p of G.people) p.state = 'home'; G.hero.x = HOME + 60; setMode('play'); store(); flash = .4; toast(HUNGRY, 9); }
 function wakeUp() { setMode('play'); store(); toast(WAKE, 7); }
-function updateWin(dt) { winT += dt; updateFx(dt); if (Math.random() < dt * 3.2) { const x = HOME + (Math.random() - .5) * 1000, y = -380 - Math.random() * 260, c = from(PARTY, Math.random); burst(x, y, 46, [c, c, '#fff0c0'], 420, true, 260); beep(200, 60, .3, 'sine', .05); } if (winT > 4.5 && $('won').hidden) { const more = G.chapter === 1; $('wonHead').textContent = more ? 'You saved everyone!' : 'You won!'; $('wonGo').firstChild.textContent = more ? 'Carry on' : 'Play again'; $('wonText').textContent = more ? 'All 10 people are safe at your house. But now they are hungry and thirsty!' : `${G.name} and the ${PETS[G.pet].name.toLowerCase()} beat every zombie and every monster, and kept all 10 people safe. They finished with ${Math.floor(G.coins)} coins and a ${HOUSES[G.house - 1].name}.`; $('won').hidden = false; } }
+function updateWin(dt) { winT += dt; updateFx(dt); if (Math.random() < dt * 3.2) { const x = HOME + (Math.random() - .5) * 1000, y = -380 - Math.random() * 260, c = from(PARTY, Math.random); burst(x, y, 46, [c, c, '#fff0c0'], 420, true, 260); beep(200, 60, .3, 'sine', .05); } if (winT > 4.5 && $('won').hidden) { const more = G.chapter === 1; $('wonHead').textContent = more ? 'You saved everyone!' : 'You won!'; $('wonGo').firstChild.textContent = more ? 'Carry on' : 'Play again'; $('wonText').textContent = more ? 'All 10 people are safe at your house. But now they are hungry and thirsty!' : `${G.name} and the ${PETS[G.pet].name.toLowerCase()} beat every zombie and every monster, and won the race home. The giant tripped over its own feet! They finished with ${Math.floor(G.coins)} coins and a ${HOUSES[G.house - 1].name}.`; $('wonRun').hidden = more; $('won').hidden = false; } }
 
 /* ---------- drawing ---------- */
 const AMBIENT = [[62, 72, 128], [150, 116, 134], [218, 208, 192]]; // night, sunrise, day
 let W = 1280, H = 720, S = 1.5, quality = 1;
 function resize() { const asp = innerWidth / innerHeight; H = max(720, 760 / asp); W = H * asp; const px = min(1080, innerHeight * min(2, devicePixelRatio || 1)); S = px * quality / H; const w = Math.round(W * S), h = Math.round(H * S); for (const [c, k] of [[bgCv, .5], [fgCv, 1], [liCv, .25], [glCv, .5]]) { c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); } uiCv.width = w; uiCv.height = h; if (post) post.resize(w, h); }
 function render(dt) {
+  if (G.run && playing() && mode !== 'won') return renderRun(dt);
   const show = mode === 'title' || (mode === 'friend' && net.back === 'title'), making = mode === 'create', won = mode === 'won', h = G.hero, room = G.inside && playing() && !won, HX = HOME + 190; let level = G.house, target = won ? .52 : targetDawn();
   if (show) { const k = (time / 3.4) % 10, i = floor(k); level = 1 + (i < 5 ? i : 9 - i); target = (level - 1) / 4 * .9; } if (making) { target = .27; level = 1; }
   dawn += (target - dawn) * min(1, dt * (show ? 1.1 : .5));
   // camera
   const homeZ = min(1.22, 560 / (houseTop(level) + 40)), cine = G.cine && playing(); let tx = h.x + h.face * 70, tz = 1.22 + (homeZ - 1.22) * nearHome(); if (overSea(h.x)) tz = 1.12;
   if (!h.ground) tz = min(tz, H * (touchOn ? .7 : .8) / (150 - h.y + (h.vy < 0 ? h.vy * h.vy / 2 / GRAV : 0))); // step back when you jump high, so your head stays on the screen
-  if (show || won || cine) { tx = HOME; tz = show ? min(1.0, 400 / houseTop(level)) : homeZ; } if (making) { tz = innerHeight > innerWidth ? 2.3 : 2.7; tx = HX + 28 + (innerWidth > innerHeight ? W * .2 / tz : 0); }
+  if (show || won || cine) { tx = HOME; tz = show ? min(1.0, 400 / houseTop(level)) : homeZ; } if (won && G.chapter === 2) { tx += 90; tz = min(tz, .95); } if (making) { tz = innerHeight > innerWidth ? 2.3 : 2.7; tx = HX + 28 + (innerWidth > innerHeight ? W * .2 / tz : 0); }
   if (room) [tx, tz] = roomCamera(); const half = W / 2 / tz, k = min(1, dt * (cine ? 3.4 : 5.5)); if (!room) tx = clamp(tx, half - 120, WORLD + 320 - half); cam.x += (tx - cam.x) * k; cam.z += (tz - cam.z) * min(1, k * (!room && !h.ground && tz < cam.z ? 1.7 : .7)); if (abs(tx - cam.x) > 3500 && !cine) cam.x = tx;
   const tall = innerHeight > innerWidth, z = cam.z, gy = room ? roomFloor(z) : H * (making ? (tall ? .36 : .86) : touchOn && !show && !won ? (tall ? .7 : .72) : .8), jx = (Math.random() - .5) * G.shake, jy = (Math.random() - .5) * G.shake, vw = W / 2 / z + 60, L = cam.x - vw, R = cam.x + vw, vis = (x, w = 260) => x > L - w && x < R + w;
   const night = 1 - clamp((dawn - .12) / .5);
@@ -426,6 +429,7 @@ const setHtml = (id, v) => { if (hudCache[id] !== v) { hudCache[id] = v; $(id).i
 const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), row = (n, m) => Array.from({ length: m }, (_, i) => HEART(i < n)).join('');
 // Where the arrow at the edge of the screen points.
 function goalSpot() {
+  if (G.run) return null;
   const h = G.hero, nearest = (list, name) => { const t = [...list].sort((a, b) => abs(a.x - h.x) - abs(b.x - h.x))[0]; return t && { x: t.x, name: name || t.name }; }, shop = stillToBuy(1) + stillToBuy(2) > 0;
   if (G.inside) return G.step === 'feed' ? (canTake(3 & ~G.ate) ? nearest(saved().filter(p => needs(p))) : nearest(saved().filter(p => canTake(needs(p)))) || (shop ? { x: DOOR, name: 'Door' } : null)) : G.step === 'bed' ? { x: BED, name: 'Your bed' } : G.step === 'look' ? nearest(WINDOWS.map(x => ({ x })), 'Window') : { x: DOOR, name: 'Door' };
   if (G.step === 'feed' && shop) return { x: MARKET, name: 'Market' }; if (G.step === 'feed' || G.step === 'bed') return { x: HOME, name: 'Your house' };
@@ -433,7 +437,7 @@ function goalSpot() {
 }
 function hud() {
   const n = left(), f = following().length, h = G.hero; setHtml('hHero', `<b>${esc(G.name)}</b>${row(h.hp, maxHp())}`); setHtml('hPet', `<b>${PETS[G.pet].name}</b>${row(G.petE.hp, PET_LIVES)}`); $('hMate').hidden = !net.code && !net.on; if (net.on) setHtml('hMate', `<b>${esc(mate.name)}</b>${row(mate.hero.hp, mate.hero.max)}`); else if (net.code) setHtml('hMate', `Room code: <b>${net.code}</b>`); setHtml('coins', `<i></i>${Math.round(G.coins)}`);
-  const fed = fedCount(), goal = { feed: [`Fed: <b>${fed} of ${eaters()}</b>`, fed / eaters()], bed: ['Time for a sleepover!', 1], look: ['Look out of the window', 0], fight: [`Zombies and monsters left: <b>${n}</b>`, 1 - n / FOES2.length] }[G.step] || (n ? [`Zombies left: <b>${n}</b>`, 1 - n / ZOMBIES.length] : [`People saved: <b>${f} of 10</b>`, f / 10]);
+  const fed = fedCount(), goal = { feed: [`Fed: <b>${fed} of ${eaters()}</b>`, fed / eaters()], bed: ['Time for a sleepover!', 1], run: G.run ? ['Run home!', (G.run.leg + clamp(G.run.s / LEG)) / LEGS.length] : ['', 0], look: ['Look out of the window', 0], fight: [`Zombies and monsters left: <b>${n}</b>`, 1 - n / FOES2.length] }[G.step] || (n ? [`Zombies left: <b>${n}</b>`, 1 - n / ZOMBIES.length] : [`People saved: <b>${f} of 10</b>`, f / 10]);
   setHtml('goal', goal[0]); $('bar').style.width = `${goal[1] * 100}%`; setHtml('hand', `In your hand: <b>${WEAPONS[G.weapon].name}</b>`); setHtml('btnPunch', { fist: 'Punch', knife: 'Knife', slinger: 'Shoot', hammer: 'Smash' }[G.weapon]);
   const act = mode === 'play' && G.act; $('doIt').hidden = !act; if (act) setHtml('doIt', `${esc(act.label)}<kbd> (E)</kbd>`);
   const T = goalSpot(), sx = T ? ((T.x - cam.x) * cam.z + W / 2) / W : .5, off = T && (sx < .03 || sx > .97) && mode === 'play' && !G.cine && !G.scene; $('arrow').hidden = !off;
@@ -444,7 +448,7 @@ function hud() {
 function press(k) {
   if (mode === 'create') { if (k === 'c') finishCreator(); return; } if (mode === 'pause') { if (k === 'x') setMode('play'); return; } if (mode === 'shop') { if (k === 'n' || k === 'escape') setMode('play'); if (k === 'z') openShop('buy'); if (k === 'q') openShop('up'); return; }
   if (mode === 'dead') { if (k === 'c') restart(); return; } if (mode === 'won') { if (k === 'c' && !$('won').hidden) { if (G.chapter === 1) afterParty(); else { G = newGame(); openCreator(); } } return; } if (mode === 'chapter') { if (k === 'c') wakeUp(); return; } if (mode === 'friend') { if (k === 'escape') setMode(net.back); return; } if (mode !== 'play') return;
-  keys[k] = true; if (k === 'g') return setMode('pause'); if (G.cine || G.scene) return; if (k === 'x') save(); else if (k === 'e') { const a = findAct(); if (a) { sfx.coin(); a.run(); } } else if (k === 'z') openShop('buy'); else if (k === 'q') openShop('up'); else if (k === 'p') attack(); else if (k === 'j' || k === 'arrowup' || k === ' ') keys.jump = .14; else if (k === '2') { clearTimeout(holdTimer); holdTimer = setTimeout(() => { if (keys['2'] && mode === 'play') openSay(); }, 350); }
+  keys[k] = true; if (k === 'g') return setMode('pause'); if (G.run && ['arrowleft', 'a', 'arrowright', 'd'].includes(k)) return runSteer(k === 'arrowleft' || k === 'a' ? -1 : 1); if (G.run && (k === 'arrowdown' || k === 's')) return runSlide(); if (G.run && k === 'p') return runPunch(); if (G.cine || G.scene) return; if (k === 'x') save(); else if (k === 'e') { const a = findAct(); if (a) { sfx.coin(); a.run(); } } else if (k === 'z') openShop('buy'); else if (k === 'q') openShop('up'); else if (k === 'p') attack(); else if (k === 'j' || k === 'arrowup' || k === ' ') keys.jump = .14; else if (k === '2') { clearTimeout(holdTimer); holdTimer = setTimeout(() => { if (keys['2'] && mode === 'play') openSay(); }, 350); }
 }
 addEventListener('keydown', e => {
   wake(); const k = e.key.toLowerCase(); if (held2 && k === '2') return e.preventDefault(); // still holding the key that opened the box
@@ -471,24 +475,26 @@ addEventListener('pointerdown', e => {
   wake(); if (e.pointerType === 'touch') setTouch(true); const b = e.target.closest('[data-hold]');
   if (b) { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* the finger is already up */ } b.classList.add('down'); return press(b.dataset.hold); }
   if (mode !== 'play' || e.pointerType === 'mouse' || e.target !== view) return; e.preventDefault();
-  if (e.clientX < innerWidth * .45 && stick.id === null) { stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY; $('stick').className = 'on'; steer(e); }
+  if (e.clientX < innerWidth * .45 && stick.id === null && !G.run) { stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY; $('stick').className = 'on'; steer(e); }
   else swipes.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), used: false });
 });
 addEventListener('pointermove', e => {
   if (e.pointerId === stick.id) return steer(e); const s = swipes.get(e.pointerId); if (!s) return; const dy = e.clientY - s.y;
+  if (G.run) { const dx = e.clientX - s.x; if (Math.hypot(dx, dy) > 30) { const k = abs(dx) > abs(dy) ? (dx < 0 ? 'arrowleft' : 'arrowright') : dy < 0 ? 'j' : 'arrowdown'; if (k !== s.way) press(k); s.way = k; s.used = true; s.x = e.clientX; s.y = e.clientY; } return; } // one long swipe is one move
   if (abs(dy) > 34 && abs(dy) > abs(e.clientX - s.x) && !s.used) { s.used = true; if (dy < 0) press('j'); else dropUntil = performance.now() + 180; }
   else if (s.used && dy > -10) { s.used = false; s.y = e.clientY; } // bring the finger back to swipe again
 });
 for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => {
   if (e.pointerId === stick.id) return dropStick(); const s = swipes.get(e.pointerId); swipes.delete(e.pointerId);
   if (!s || s.used || ev !== 'pointerup' || mode !== 'play' || performance.now() - s.t > 350 || Math.hypot(e.clientX - s.x, e.clientY - s.y) > 26) return;
+  if (G.run) { press('p'); keys.p = false; return; }
   const tapX = (e.clientX / innerWidth * W - W / 2) / cam.z + cam.x; if (!G.hero.down && !G.cine) G.hero.face = Math.sign(tapX - G.hero.x) || 1; press('p'); keys.p = false;
 });
 for (const ev of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(ev, e => { if (touchOn && e.target.tagName !== 'INPUT') e.preventDefault(); });
 for (const b of document.querySelectorAll('[data-hold]')) for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, () => { keys[b.dataset.hold] = false; b.classList.remove('down'); });
 addEventListener('click', e => { const b = e.target.closest('[data-tap]'); if (b) { press(b.dataset.tap); keys[b.dataset.tap] = false; } });
 $('mute').onclick = e => { muted = !muted; if (muted && 'speechSynthesis' in window) speechSynthesis.cancel(); $('muteText').textContent = muted ? 'Sound off' : 'Sound on'; $('mute').classList.toggle('off', muted); $('mute').blur(); storeSettings(); }; $('talk').onclick = () => { openSay(); held2 = false; }; $('sayGo').onclick = finishSay;
-$('btnNew').onclick = () => { net.want = ''; openCreator(); }; $('btnFriend').onclick = $('btnFriend2').onclick = showFriend; $('btnHost').onclick = () => hostRoom(); $('btnJoin').onclick = () => joinRoom($('codeBox').value); $('friendGo').onclick = () => setMode('play'); $('friendLeave').onclick = () => { if (net.peer) { hangUp(); if (net.back === 'play') return setMode('play'); } setMode(net.back); }; $('btnMenu').onclick = () => setMode('title'); $('btnRandom').onclick = () => { look = makeLook(floor(Math.random() * 1e5), Math.random() < .5); buildCreator(); };
+$('btnNew').onclick = () => { net.want = ''; openCreator(); }; $('btnFriend').onclick = $('btnFriend2').onclick = showFriend; $('btnHost').onclick = () => hostRoom(); $('btnJoin').onclick = () => joinRoom($('codeBox').value); $('friendGo').onclick = () => setMode('play'); $('friendLeave').onclick = () => { if (net.peer) { hangUp(); if (net.back === 'play') return setMode('play'); } setMode(net.back); }; $('wonRun').onclick = () => { setMode('play'); startRun(); }; $('btnMenu').onclick = () => setMode('title'); $('btnRandom').onclick = () => { look = makeLook(floor(Math.random() * 1e5), Math.random() < .5); buildCreator(); };
 
 /* ---------- loop ---------- */
 let last = performance.now(), times = [], before = 0, settled = false;
@@ -505,7 +511,7 @@ function frame(now) {
   const dt = clamp((now - last) / 1000, .001, .033); last = now; const still = ['pause', 'shop', 'dead', 'say', 'chapter', 'friend'].includes(mode) && !(net.on && running()); if (!still) time += dt; netTick(now, dt);
   if (running()) update(dt); else if (mode === 'won') updateWin(dt); else if (!still) { updateFx(dt); updatePads(dt); }
   if (mode === 'say') { sayT -= dt; $('sayBar').style.width = `${sayT * 5}%`; $('saySecs').textContent = Math.ceil(sayT); if (sayT <= 0) finishSay(); }
-  document.body.classList.toggle('scene', !!G.scene && mode === 'play');
+  document.body.classList.toggle('scene', !!G.scene && mode === 'play'); document.body.classList.toggle('run', !!G.run);
   render(dt); if (!$('hud').hidden) hud(); requestAnimationFrame(frame);
 }
 function paintAll() { for (const p of [...BACK, ...MID, ...FRONT]) propSprite(p.type, p.v); for (const p of PADS) padSprite(p.type, p.w); for (const [k] of REGIONS) groundSprite(k); for (let i = 1; i < 6; i++) houseSprite(i); for (let i = 0; i < 3; i++) { layerSprite(i, 0); layerSprite(i, 1); nearSprite(i); } propSprite('market'); }
@@ -515,4 +521,4 @@ setTouch(navigator.maxTouchPoints > 0 || matchMedia('(any-pointer:coarse)').matc
 { const s = readJson(SET_KEY, null); if (s) { look = { ...look, ...s.look }; if (PETS[s.petPick]) petPick = s.petPick; heroName = $('nameBox').value = String(s.heroName || ''); if (s.muted) $('mute').click(); } }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // asks the browser not to clear the saves
 // Let the loading text show before the scenery is painted.
-setTimeout(() => { paintAll(); $('loading').remove(); requestAnimationFrame(frame); }, 40);
+setTimeout(() => { paintAll(); $('loading').remove(); if (location.hash === '#run') start({ id: 'run-only', chapter: 2, step: 'run', house: 3, saved: PEOPLE.map((_, i) => i), beaten: FOES2.map((_, i) => i) }); requestAnimationFrame(frame); }, 40);

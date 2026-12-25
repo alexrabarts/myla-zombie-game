@@ -2,7 +2,7 @@
 // Two players on two devices. PeerJS introduces the devices to each other by room code; after that they
 // talk directly. Each device runs its own hero, pet, coins and shop. The device that opened the room (the
 // host) runs the zombies. Rescues, feeding and scenes are shared as events.
-const ROOM_ID = 'zmb-rescue-3k7-', LETTERS = 'BCDFGHJKMNPQRSTVWXZ', STEPS = ['', 'feed', 'bed', 'look', 'fight'], Z_STATES = ['walk', 'wind', 'stun'];
+const ROOM_ID = 'zmb-rescue-3k7-', LETTERS = 'BCDFGHJKMNPQRSTVWXZ', STEPS = ['', 'feed', 'bed', 'look', 'fight', 'run'], Z_STATES = ['walk', 'wind', 'stun'];
 const net = { peer: null, conn: null, on: false, guest: false, code: '', want: '', last: 0, sent: 0, n: 0, quiet: false };
 let mate = null; // your friend: { name, look, kind, hero, pet, inside, busy, ate, bag, trail, say }
 
@@ -60,7 +60,7 @@ const HEAR = {
   world(m) { // the guest builds the host's world around their own coins and things
     if (!net.guest || net.on) return; const id = `f-${String(m.id).slice(0, 40)}`, mine = loadSaves().find(s => s.id === id) || {}, chapter = m.chapter === 2 ? 2 : 1, fed = {}; for (const i of ids(Object.keys(m.fed || {}).map(Number), 10)) fed[i] = num(m.fed[i], 0, 3) | 0;
     const step = pick(STEPS, m.step), same = mine.chapter === chapter && mine.step === step; net.on = true; mate = blankMate(m); mate.busy = true;
-    start({ ...mine, id, chapter, step, beaten: ids(m.beaten, foes(chapter).length), saved: ids(m.saved, 10), fed, house: max(mine.house || 1, num(m.house, 1, 5, 1) | 0), ate: same || step !== 'feed' ? mine.ate || 0 : 0 });
+    start({ ...mine, id, chapter, step, beaten: ids(m.beaten, foes(chapter).length), saved: ids(m.saved, 10), fed, house: max(mine.house || 1, num(m.house, 1, 5, 1) | 0), lap: num(m.lap, 0, LEGS.length - 1) | 0, ate: same || step !== 'feed' ? mine.ate || 0 : 0 });
     send({ k: 'hello', name: G.name, look: G.look, pet: G.pet }); toast(`You are playing with ${mate.name}!`, 6); sfx.happy();
   },
   hello(m) { if (net.guest || net.on) return; mate = blankMate(m); net.on = true; toast(`${mate.name} is here! Fight together.`, 6); sfx.happy(); if (mode === 'friend') setMode('play'); },
@@ -73,6 +73,7 @@ const HEAR = {
     if (net.guest && Number.isFinite(m.c)) { const d = m.c - time; time += abs(d) > .25 ? d : d * .06; } // the rafts must be in the same place on both screens
   },
   z(m) { if (!net.guest || m.c !== G.chapter || !Array.isArray(m.a) || !m.a.every(Array.isArray)) return; for (const [id, x, y, face, st, hp, ph] of m.a) { const z = G.zombies.find(z => z.id === id); if (!z || z.state === 'ko') continue; z.tx = num(x, 0, WORLD); z.ty = num(y, -900, 0); z.face = face < 0 ? -1 : 1; z.state = Z_STATES[st] || 'walk'; z.hp = num(hp, 1, z.max, z.max); if (abs(z.tx - z.x) > 300) z.x = z.tx; z.tph = num(ph, 0, 1e7); } },
+  run(m) { if (!mate) return; if (m.i === null) { mate.run = null; return; } const g = num(m.i, 0, LEGS.length - 1) | 0, s = num(m.s, -5000, LEG + 400), o = mate.run, near = o && o.leg === g && abs(o.s - s) < 600; mate.run = { leg: g, s: near ? o.s + (s - o.s) * .4 : s, lat: num(m.l, -300, 300), y: num(m.y, 0, 900), v: num(m.v, 0, 3000), slide: !!m.d }; },
   hit(m) { if (net.guest) return; const z = G.zombies.find(z => z.id === m.id); if (z && m.c === G.chapter && z.state !== 'ko') hit(z, num(m.d, 0, 60), m.f < 0 ? -1 : 1); },
   ko(m) { if (!net.guest || m.c !== G.chapter) return; const z = G.zombies.find(z => z.id === m.id); if (z && z.state !== 'ko') knock(z, m.f < 0 ? -1 : 1); },
   hurt(m) { if (mode === 'play' && !G.scene && !G.cine && !G.inside) hurt(m.w === 'pet' ? G.petE : G.hero); },
@@ -91,13 +92,15 @@ function hear(m) { if (Object.hasOwn(HEAR, m.k)) HEAR[m.k](m); }
 function netTick(now, dt) {
   if (!net.conn) return; const quiet = now - net.last; if (quiet > (net.on ? 20000 : 30000)) return lost();
   if (net.on && quiet > 3500 !== net.quiet) { net.quiet = !net.quiet; if (net.quiet) toast(`Waiting for ${mate.name}...`, 4); }
-  if (!net.on) { if (!net.guest && net.ready && settledDown()) { net.ready = false; send({ k: 'world', id: G.id, name: G.name, look: G.look, pet: G.pet, chapter: G.chapter, step: G.step, beaten: G.beaten, saved: following().map(p => p.id), fed: G.fed, house: G.house }); } return; }
+  if (!net.on) { if (!net.guest && net.ready && settledDown()) { net.ready = false; send({ k: 'world', id: G.id, name: G.name, look: G.look, pet: G.pet, chapter: G.chapter, step: G.step, beaten: G.beaten, saved: following().map(p => p.id), fed: G.fed, house: G.house, lap: G.lap }); } return; }
   const h = mate.hero, p = mate.pet, k = min(1, dt * 16); if (Number.isFinite(h.tx)) { h.x += (h.tx - h.x) * k; h.y += (h.ty - h.y) * k; p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k; }
   h.ph += abs(h.vx) * dt * .036; p.ph += p.sp * dt * .04; h.atk = max(0, h.atk - dt * 4.2); h.spin = max(0, (h.spin || 0) - dt * 2.4); p.atk = max(0, p.atk - dt * 3); h.inv = max(0, h.inv - dt); p.inv = max(0, p.inv - dt); if (mate.say && (mate.say.t -= dt) <= 0) mate.say = null;
   const T = mate.trail, l = T[0]; if (!mate.inside && (!l || Math.hypot(l.x - h.x, l.y - h.y) > 5)) { T.unshift({ x: h.x, y: h.y }); if (T.length > 170) T.pop(); }
   if (G.step === 'feed' && !G.scene) checkFed();
+  if (mate.run) mate.run.s += mate.run.v * dt;
   if (now - net.sent < 50) return; net.sent = now; net.n++; const e = G.hero, q = G.petE;
   send({ k: 'me', i: G.inside, b: mode !== 'play' || !!G.cine, t: G.ate, s: G.step, g: [inBag(1), inBag(2)], e: e.eat ? eatingNow(e) : 0, w: G.weapon, l: G.house, c: net.guest ? undefined : r1(time * 100) / 100, h: [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.face, e.hp, maxHp(), r1(e.atk), r1(e.down), r1(e.inv), e.ground ? 1 : 0], p: [r1(q.x), r1(q.y), q.face, q.hp, r1(q.atk), r1(q.sp)] });
+  const R = G.run; if (R) send({ k: 'run', i: R.leg, s: r1(R.s), l: r1(R.lat), y: r1(R.y), v: r1(mode === 'play' ? R.v : 0), d: R.slide > 0 ? 1 : 0 }); else if (net.ran) send({ k: 'run', i: null }); net.ran = !!R;
   if (!net.guest) { const a = G.zombies.filter(z => z.state !== 'ko' && (net.n % 12 === 0 || abs(z.x - h.x) < 1500)).map(z => [z.id, r1(z.x), r1(z.y), z.face, max(0, Z_STATES.indexOf(z.state)), r1(z.hp), r1(z.ph)]); if (a.length) send({ k: 'z', c: G.chapter, a }); }
 }
 
