@@ -15,6 +15,7 @@ The magical world (25 December 2026) replaced the order of the older story. The 
 - `AREAS`, `FOLK`, `QUESTS`, `SHOPS` and `ITEMS` in `js/world.js` are plain data. A new mission or shop needs no code when it uses an existing kind (`bring`, `beat`, `to`, `find`, `mend`).
 - `setArea()` swaps the globals of the place (`REGIONS`, `STATIC`, `PADS`, `WORLD`...). `G.area` is the saved place; `G.inside` is `false`, `'home'` or a shop id.
 - `tickClock()` runs the day: 240 s of day, 60 s of dusk, 120 s of night. `frozen()` stops it during the window scene, the big fight, the wizard and the final run. `clockDawn()` turns the time into light.
+- `nextIn(area)` opens one mission at a time in each place, in the order of `QUESTS`: `m1`, then `m2`, then every place starts. The long missions in `LONG` do not block a place. Jobs on the board also open one after the other.
 - Resources, shop stock and jobs come back each morning. The daily stock is what stops a trade that pays (cake for crystals) from giving endless coins; keep a limit on every swap.
 - A journey uses the run with `G.run.to` set. It never costs a heart: a bump costs one coin. The final run has `to` null and does cost hearts.
 - Old saves (before `v: 3`) keep the character, coins, house, upgrades and weapons, and start the new story.

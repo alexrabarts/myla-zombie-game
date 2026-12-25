@@ -8,7 +8,9 @@ A cartoon browser game about a magical world. You walk and jump in 2D, and you t
 
 **The story.** Mend the broken house for the mayor. Then collect 5 map pieces: from the elves, the fairies, the deer people, the good monsters, and one for finding 10 lost people. The lost people bring the old chapters with them: the market, the sleepover, the window and the big fight. The full map shows the way to the wizard who makes the zombies. Beat the wizard, run home from the giant, and the world is safe.
 
-**Things to do.** 11 more missions, 3 new jobs each day on the notice board, houses to mend with wood, nails and a hammer, and 7 shops. Every shop likes different things and pays more for them, so elf things sell well to fairies. You get hungry, so eat fruit or buy a snack.
+**Things to do.** 11 more missions, 3 new jobs each day on the notice board (one after the other), houses to mend with wood, nails and a hammer, and 7 shops. Every shop likes different things and pays more for them, so elf things sell well to fairies. You get hungry, so eat fruit or buy a snack.
+
+Missions open one at a time in each place: finish one, and the next person there asks for help. "Missions" shows who needs help now.
 
 Add `#run` to the address to start at the run home.
 
@@ -46,6 +48,7 @@ On a tablet: slide the left thumb to walk (further to run), tap or hold Punch to
 - `test/house-door.js`: going in and out of the house leaves the hiding people alone.
 - `test/double-jump.js`: a second press in the air lifts you once more, and only once.
 - `test/voice.js`: the game picks a female voice on an iPad, a Mac, Windows and Android.
+- `test/unlock.js`: missions open one at a time in each place, and never run out early.
 - `test/tablet.js`: typing, two-finger taps, and handing in the baby bunny by day, at dusk and at night.
 - `test/together*.js`: two copies of the game in one page, joined by a real room code.
 

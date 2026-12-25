@@ -398,7 +398,7 @@ const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), row = (n, m
 function goalSpot() {
   if (G.run) return null;
   const h = G.hero, nearest = (list, name) => { const t = [...list].sort((a, b) => abs(a.x - h.x) - abs(b.x - h.x))[0]; return t && { x: t.x, name: name || t.name }; }, shop = stillToBuy(1) + stillToBuy(2) > 0, late = phase() === 'night' && !frozen();
-  if (!done(G.track) && !(G.track === 'm1' || G.q[G.track] || PIECES.includes(G.track) || G.track === 'm2')) G.track = nextMain(); if (done(G.track)) G.track = nextMain();
+  if (!done(G.track) && !(G.track === 'm1' || G.q[G.track] || PIECES.includes(G.track) || allNext().includes(G.track))) G.track = nextMain(); if (done(G.track)) G.track = nextMain();
   if (G.inside === 'home') return G.step === 'feed' ? (canTake(3 & ~G.ate) ? nearest(saved().filter(p => needs(p))) : nearest(saved().filter(p => canTake(needs(p)))) || (shop ? { x: DOOR, name: 'Door' } : null)) : G.step === 'bed' || late ? { x: BED, name: 'Your bed' } : G.step === 'look' ? nearest(WINDOWS.map(x => ({ x })), 'Window') : { x: DOOR, name: 'Door' };
   let T = ['feed', 'bed'].includes(G.step) ? { area: 'town', x: G.step === 'feed' && shop ? MARKET : HOME, name: G.step === 'feed' && shop ? 'Market' : 'Your house' } : G.step === 'fight' ? { area: 'town', ...nearest(G.zombies.filter(z => z.state !== 'ko'), 'Monsters') } : questSpot(G.track);
   if (G.inside) return T?.shop === G.inside ? { x: COUNTER, name: SHOPS[G.inside].keeper[0] } : { x: SHOP_DOOR, name: 'Door' };

@@ -133,17 +133,24 @@ const PIECES = ['e1', 'f1', 'd1', 'g1', 'lost'], MAIN = ['m1', 'm2', 'e1', 'f1',
 const active = id => G.q[id]?.s === 1, done = id => G.q[id]?.s === 2, pieces = () => PIECES.filter(done).length, has = (k, n = 1) => (G.bag[k] || 0) >= n, lacks = need => Object.keys(need).find(k => !has(k, need[k]));
 const isReady = id => { const q = QUESTS[id]; if (!active(id)) return false; return q.bring ? !lacks(q.bring) : q.beat ? G.q[id].n >= q.beat : q.find ? has(q.find[0]) : q.mend ? !G.broken.includes(q.mend) : q.pieces ? pieces() >= 5 : false; };
 const waiting = n => Object.keys(QUESTS).find(id => (QUESTS[id].to === n.id && active(id)) || (QUESTS[id].who === n.id && isReady(id))); // you have something for this person
-const offered = n => Object.keys(QUESTS).find(id => QUESTS[id].who === n.id && !G.q[id] && (!QUESTS[id].after || done(QUESTS[id].after)) && (!QUESTS[id].piece || G.q.m2));
+// One mission at a time in each place. The mayor's two come first, and the next one opens when the last one there is done. The long ones (map pieces, lost people, wizard) run beside the others.
+const LONG = ['m2', 'lost', 'wiz'], homeOf = id => folkOf(QUESTS[id].who)?.area;
+function nextIn(area) {
+  if (!done('m1')) return area === 'town' && !G.q.m1 ? 'm1' : ''; if (!G.q.m2) return area === 'town' ? 'm2' : '';
+  const list = Object.keys(QUESTS).filter(id => !LONG.includes(id) && homeOf(id) === area); return list.some(active) ? '' : list.find(id => !G.q[id]) || '';
+}
+const allNext = () => Object.keys(AREAS).map(nextIn).filter(Boolean), offered = n => { const id = nextIn(n.area); return id && QUESTS[id].who === n.id ? id : ''; };
 function addItem(k, n = 1, x, y) { G.bag[k] = (G.bag[k] || 0) + n; if (x !== undefined) { word(x, y - 40, `+${many(k, n)}`, '#fff'); burst(x, y - 20, 12, GOLD, 200); } sfx.coin(); }
 function useItems(need) { for (const k in need) { G.bag[k] -= need[k]; if (!G.bag[k]) delete G.bag[k]; } }
 function accept(id, quiet) { if (G.q[id]) return; G.q[id] = { s: 1, n: 0 }; const q = QUESTS[id]; for (const k in q.give || {}) G.bag[k] = (G.bag[k] || 0) + q.give[k]; if (id === 'm2') G.q.lost ??= { s: 1, n: 0 }; G.track = id === 'm2' ? nextMain() : id; if (!quiet) { share({ k: 'q', id, s: 1 }); sfx.save(); toast(`New mission: ${q.title}!`, 4); } if (pieces() >= 5) checkPieces(); store(); }
 function finish(id, quiet) {
   if (done(id)) return; const q = QUESTS[id], h = G.hero; G.q[id] = { s: 2, n: 0 }; if (q.bring && !quiet) useItems(q.bring); for (const k of [q.find?.[0], q.take]) if (k && has(k)) useItems({ [k]: 1 });
   G.coins += q.coins || 0; for (const k in q.reward || {}) G.bag[k] = (G.bag[k] || 0) + q.reward[k]; sfx.happy(); flash = .25; burst(h.x, h.y - 60, 40, PARTY, 420); word(h.x, h.y - 150, 'Well done!', '#fff'); if (!quiet) share({ k: 'q', id, s: 2 });
-  toast(`Mission done: ${q.title}!${q.coins ? ` You got ${q.coins} coins.` : ''}${q.piece ? ` You have ${pieces()} of 5 map pieces!` : ''}`, 6); if (G.track === id || !G.track) G.track = nextMain(); if (q.piece) checkPieces(); store();
+  toast(`Mission done: ${q.title}!${q.coins ? ` You got ${q.coins} coins.` : ''}${q.piece ? ` You have ${pieces()} of 5 map pieces!` : ''}`, 6); if (G.track === id || !G.track) G.track = nextMain(); if (q.piece) checkPieces();
+  const place = q.who && id !== 'm1' && homeOf(id), next = place && G.q.m2 && nextIn(place); if (next) toast(`New! ${folkOf(QUESTS[next].who).name} needs your help. Go to: ${AREAS[place].name}.`, 7); store();
 }
 function checkPieces() { if (pieces() < 5 || !active('m2')) return; finish('m2', true); G.q.wiz = { s: 1, n: 0 }; G.track = 'wiz'; toast('The map is complete! Now you can go to the Wizard Mountain. Look for a signpost.', 9); }
-function nextMain() { return MAIN.find(id => !done(id) && !(id === 'm2' && active('m2')) && !(id === 'wiz' && !active('wiz')) && !(PIECES.includes(id) && id !== 'lost' && !active('m2') && !G.q[id])) || Object.keys(G.q).find(active) || ''; }
+function nextMain() { return MAIN.find(id => !done(id) && !(id === 'm2' && active('m2')) && !(id === 'wiz' && !active('wiz')) && !(PIECES.includes(id) && id !== 'lost' && !active('m2') && !G.q[id])) || Object.keys(G.q).find(active) || allNext()[0] || ''; }
 // Where a mission sends you next: { area, x, name }.
 function source(k) {
   const near = a => { const t = k === 'wood' ? a.trees.map((x, i) => [x, `t${i}`]) : a.picks.map((p, i) => [p[1], i, p[0]]).filter(p => p[2] === k); return t.filter(p => !(G.got[a.id] || []).includes(p[1])).sort((p, q) => abs(p[0] - G.hero.x) - abs(q[0] - G.hero.x))[0]; };
@@ -273,10 +280,11 @@ function openShop(kind) {
   } else if (kind === 'bag') {
     const keys = Object.keys(G.bag).filter(k => has(k)); if (!keys.length) head('Your bag is empty. Look for berries, apples and mushrooms!'); for (const k of keys.sort((a, b) => !!FOODS[b] - !!FOODS[a])) { const f = FOODS[k]; thing(k, `You have ${G.bag[k]}.${canSell(k) && !f ? ' You can sell or swap it.' : ''}`, 0, '', f ? () => { eatItem(k); G.hero.eat = null; } : null, 'Eat it'); }
   } else if (kind === 'quests') {
-    const on = Object.keys(G.q).filter(active), fin = Object.keys(G.q).filter(done).length; head(`${fin} mission${fin === 1 ? '' : 's'} done. Map pieces: ${pieces()} of 5.`); if (!G.q.m1) on.unshift('m1');
+    const on = Object.keys(G.q).filter(active), fin = Object.keys(G.q).filter(done).length; head(`${fin} mission${fin === 1 ? '' : 's'} done. Map pieces: ${pieces()} of 5.`); 
     for (const id of on) { const q = QUESTS[id], c = card(q.title, questText(id)[0].replace(/<[^>]*>/g, ''), 0, G.track === id ? 'The arrow shows this' : '', () => { G.track = id; }, 'Show me the way'); const n = q.who && folkOf(q.who); if (n) { c.scale(.62, .62); c.translate(0, 52); n.look.mon ? drawFriendly(c, n.look, 0, 0) : drawPerson(c, n.look, idlePose(0)); } else drawItem(c, 'piece'); }
+    const fresh = allNext(); if (fresh.length) head('Who needs help'); for (const id of fresh) { const n = folkOf(QUESTS[id].who), c = card(n.name, `Go to: ${AREAS[n.area].name}`, 0, G.track === id ? 'The arrow shows this' : '', () => { G.track = id; }, 'Show me the way'); c.scale(.62, .62); c.translate(0, 52); n.look.mon ? drawFriendly(c, n.look, 0, 0) : drawPerson(c, n.look, idlePose(0)); }
   } else if (kind === 'board') {
-    G.jobs.forEach((j, i) => thing(j.k, j.done ? 'Thank you!' : `Bring ${many(j.k, j.n)}. You have ${G.bag[j.k] || 0}.`, 0, j.done ? 'Done today' : has(j.k, j.n) ? '' : `Pays ${j.pay} coins`, () => { useItems({ [j.k]: j.n }); j.done = true; G.coins += j.pay; }, `Give, and get ${j.pay} coins`));
+    const now = G.jobs.findIndex(j => !j.done); head(now < 0 ? 'All jobs are done. Come back tomorrow!' : `Job ${now + 1} of ${G.jobs.length}`); G.jobs.filter((j, i) => j.done || i === now).forEach(j => thing(j.k, j.done ? 'Thank you!' : `Bring ${many(j.k, j.n)}. You have ${G.bag[j.k] || 0}.`, 0, j.done ? 'Done today' : has(j.k, j.n) ? '' : `Pays ${j.pay} coins`, () => { useItems({ [j.k]: j.n }); j.done = true; G.coins += j.pay; }, `Give, and get ${j.pay} coins`));
   } else if (kind === 'food') {
     const f = stillToBuy(1), d = stillToBuy(2), all = f * 6 + d * 4; if (G.step === 'feed') { const c = card('Party basket', f + d ? `Everything you still need: ${f} food and ${d} drinks.` : 'You have enough for everyone.', all, !(f + d) ? 'Your bag is full' : '', () => { G.bag.pizza = (G.bag.pizza || 0) + f; G.bag.juice = (G.bag.juice || 0) + d; }); c.save(); c.translate(-16, -6); drawFood(c, 'pizza'); c.translate(32, 0); drawFood(c, 'juice'); c.restore(); rr(c, -34, 6, 68, 22, 6); paint(c, '#c98a55', -34, 6, 68, 22); }
     for (const k of FOOD_KEYS) thing(k, `${FOODS[k].bit === 1 ? 'Food' : 'Drink'}. You have ${G.bag[k] || 0}.`, price(k), (G.bag[k] || 0) > 98 ? 'Your bag is full' : '', () => { G.bag[k] = (G.bag[k] || 0) + 1; });
