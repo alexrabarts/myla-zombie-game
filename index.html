@@ -17,10 +17,11 @@
 <div id="noGl" hidden>This game needs WebGL 2. Please open it in an up-to-date Chrome, Edge, Firefox or Safari.</div>
 
 <div id="hud" hidden>
-  <div class="side"><div class="plate" id="hHero"></div><div class="plate small" id="hPet"></div><div class="plate small" id="hMate" hidden></div></div>
-  <div class="mid"><div class="plate goal"><i id="bar"></i><span id="goal"></span></div></div>
+  <div class="side"><div class="plate" id="hHero"></div><div class="plate small" id="hPet"></div><div class="plate small food" id="hFood"></div><div class="plate small" id="hMate" hidden></div></div>
+  <div class="mid"><div class="plate goal"><i id="bar"></i><span id="goal"></span></div><div class="plate small clock" id="clock"></div></div>
   <div class="side end"><div class="plate coins" id="coins"></div>
     <div class="mini">
+      <button data-tap="b"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V6a5 5 0 0 1 10 0v2h2v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8zM9 8h6V6a3 3 0 0 0-6 0zM8 13h8v4H8z"/></svg><span>Bag<kbd> (B)</kbd></span></button><button data-tap="t"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 7 7 .6-5.400 4.700L18.300 22 12 17.800 5.700 22l1.700-7.700L2 9.600 9 9z"/></svg><span>Missions<kbd> (T)</kbd></span></button><button data-tap="m"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/></svg><span>Map<kbd> (M)</kbd></span></button>
       <button data-tap="z"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1.500 12h-13zM8 8a4 4 0 0 1 8 0"/></svg><span>Shop<kbd> (Z)</kbd></span></button><button data-tap="q"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 9h-5v8H9v-8H4z"/></svg><span>Upgrade<kbd> (Q)</kbd></span></button><button data-tap="x"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h13l3 3v13H4zM8 4v5h7V4M8 20v-7h8v7"/></svg><span>Save<kbd> (X)</kbd></span></button>
       <button id="talk"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H11l-5 5v-5H3z"/></svg><span>Talk<kbd> (hold 2)</kbd></span></button><button data-tap="g"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg><span>Pause<kbd> (G)</kbd></span></button><button id="mute"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3zM17 8a6 6 0 0 1 0 8"/></svg><span id="muteText">Sound on</span></button>
     </div>
@@ -51,12 +52,14 @@
 <section id="pause" class="screen" hidden>
   <div class="panel">
     <h2>Paused</h2>
-    <dl class="keys forTouch"><dt>Left thumb</dt><dd>Slide to walk. Slide further to run.</dd><dt>Tap</dt><dd>Punch, or use what is in your hand. Hold the button to keep going.</dd><dt>Swipe up</dt><dd>Jump. Do it again in the air to go higher.</dd><dt>Swipe down</dt><dd>Drop down</dd><dt>Yellow button</dt><dd>Go in, buy, feed, eat or sleep. It shows when you are close.</dd><dt>The run</dt><dd>Swipe left or right to change lane and to turn. Swipe up to jump, and down to slide.</dd></dl>
-    <dl class="keys forKeys"><dt>← →</dt><dd>Walk</dd><dt>J</dt><dd>Jump. Press it again in the air to go higher.</dd><dt>P</dt><dd>Punch, or use what is in your hand</dd><dt>U</dt><dd>Go faster (hold)</dd><dt>↓</dt><dd>Drop down</dd><dt>E</dt><dd>Go in, buy, feed, eat or sleep</dd><dt>Z</dt><dd>Shop</dd><dt>Q</dt><dd>Upgrades</dd><dt>N</dt><dd>Leave the shop</dd><dt>2</dt><dd>Hold it to talk: type, and the game says it</dd><dt>X</dt><dd>Save your progress</dd><dt>G</dt><dd>Pause</dd><dt>The run</dt><dd>← → change lane and turn, J jumps, ↓ slides</dd></dl>
+    <dl class="keys forTouch"><dt>Left thumb</dt><dd>Slide to walk. Slide further to run.</dd><dt>Tap</dt><dd>Punch, or use what is in your hand. Hold the button to keep going.</dd><dt>Swipe up</dt><dd>Jump. Do it again in the air to go higher.</dd><dt>Swipe down</dt><dd>Drop down</dd><dt>Yellow button</dt><dd>Talk, go in, chop wood, mend, travel, eat or sleep. It shows when you are close.</dd><dt>The roads</dt><dd>Swipe left or right to change lane and to turn. Swipe up to jump, and down to slide.</dd></dl>
+    <dl class="keys forKeys"><dt>← →</dt><dd>Walk</dd><dt>J</dt><dd>Jump. Press it again in the air to go higher.</dd><dt>P</dt><dd>Punch, or use what is in your hand</dd><dt>U</dt><dd>Go faster (hold)</dd><dt>↓</dt><dd>Drop down</dd><dt>E</dt><dd>Talk, go in, chop wood, mend, travel, eat or sleep</dd><dt>B</dt><dd>Your bag</dd><dt>T</dt><dd>Your missions</dd><dt>M</dt><dd>The map</dd><dt>Z</dt><dd>Shop</dd><dt>Q</dt><dd>Upgrades</dd><dt>N</dt><dd>Leave the shop</dd><dt>2</dt><dd>Hold it to talk: type, and the game says it</dd><dt>X</dt><dd>Save your progress</dd><dt>G</dt><dd>Pause</dd><dt>The roads</dt><dd>← → change lane and turn, J jumps, ↓ slides</dd></dl>
     <button class="big" data-tap="x">Keep playing<kbd> (X)</kbd></button> <button id="btnFriend2">Play with a friend</button> <button id="btnMenu">Save and choose a game</button>
   </div>
 </section>
-<section id="shop" class="screen" hidden><div class="panel wide"><header><h2 id="shopName"></h2><span id="shopCoins"></span><button data-tap="z">Shop<kbd> (Z)</kbd></button><button data-tap="q">Upgrades<kbd> (Q)</kbd></button><button data-tap="n">Leave<kbd> (N)</kbd></button></header><div id="shopList"></div></div></section>
+<section id="shop" class="screen" hidden><div class="panel wide"><header><h2 id="shopName"></h2><span id="shopCoins"></span><button data-tap="b">Bag<kbd> (B)</kbd></button><button data-tap="t">Missions<kbd> (T)</kbd></button><button data-tap="z">Shop<kbd> (Z)</kbd></button><button data-tap="q">Upgrades<kbd> (Q)</kbd></button><button data-tap="n">Leave<kbd> (N)</kbd></button></header><div id="shopList"></div></div></section>
+<section id="chat" class="screen low" hidden><div class="panel talker"><canvas id="chatFace" width="220" height="220"></canvas><div><h2 id="chatName"></h2><p id="chatText" aria-live="polite"></p><div class="row" id="chatRow"></div></div></div></section>
+<section id="map" class="screen" hidden><div class="panel mapper"><header><h2>The magical world</h2><span id="mapHint"></span><button data-tap="n">Close<kbd> (N)</kbd></button></header><div id="mapBox"><canvas id="mapPic" width="1200" height="720"></canvas></div></div></section>
 <section id="say" class="screen low" hidden><div class="panel sayer"><h2>Say something! <span id="saySecs">20</span></h2><div class="time"><i id="sayBar"></i></div><div class="row"><input id="sayBox" maxlength="120" placeholder="Type here" aria-label="What to say" autocomplete="off"><button class="big" id="sayGo">Say it<kbd> (Enter)</kbd></button></div></div></section>
 <section id="dead" class="screen" hidden><div class="panel"><h2>Out of lives!</h2><p id="deadText"></p><button class="big" data-tap="c">Start again<kbd> (C)</kbd></button></div></section>
 <section id="won" class="screen low" hidden><div class="panel"><h2 id="wonHead">You won!</h2><p id="wonText"></p><button class="big" id="wonGo" data-tap="c">Play again<kbd> (C)</kbd></button><button class="big alt" id="wonRun" hidden>Run again</button></div></section>
@@ -73,6 +76,8 @@
 <script src="js/art.js"></script>
 <script src="js/scenery.js"></script>
 <script src="js/house.js"></script>
+<script src="js/folk.js"></script>
+<script src="js/world.js"></script>
 <script src="js/net.js"></script>
 <script src="js/run-art.js"></script>
 <script src="js/game.js"></script>

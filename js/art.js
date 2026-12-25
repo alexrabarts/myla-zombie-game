@@ -142,21 +142,21 @@ function face(c, L, mood, blink) {
 }
 function drawPerson(c, L, p, held) {
   const z = L.zombie, sw = p.sway || 0, shoe = z ? '#5a4a66' : L.shoe || '#6a4bd0';
-  c.save(); c.translate((p.dx || 0) + (p.shake || 0), (p.dy || 0) - (p.bob || 0)); if (p.rot) c.rotate(p.rot);
+  c.save(); c.translate((p.dx || 0) + (p.shake || 0), (p.dy || 0) - (p.bob || 0)); if (p.rot) c.rotate(p.rot); const now = performance.now() / 1000; if (L.wings) drawWings(c, L, now); if (L.animal) drawTail(c, L, now);
   limb(c, -5, -47, p.la, 11.5, 7, L.top, L.skin); limb(c, -5.5, -25, p.ll, 10.5, 8.6, L.bottom, shoe, true); limb(c, 5.5, -25, p.rl, 10.5, 8.6, L.bottom, shoe, true);
   if (L.dress) soft(c, [[-8, -53], [8, -53], [12, -40], [21 + sw, -18], [8 + sw, -15], [-8 + sw, -15], [-21 + sw, -18], [-12, -40]]); else soft(c, [[-10, -54], [10, -54], [14, -42], [13, -22], [-13, -22], [-14, -42]]);
   paint(c, L.top, -14, -53, 28, 32);
   if (z) { for (const x of [-9, -2, 5]) { poly(c, [[x, -21], [x + 3.5, -30], [x + 7, -21]]); fill(c, sh(L.skin, -.2)); } line(c, sh(L.top, -.6), 1.6, [[3, -46], [9, -36]]); rr(c, -9, -42, 8, 8, 1); paint(c, sh(L.top, .3), -9, -42, 8, 8, 1.2); }
   else { if (!L.dress) { line(c, sh(L.top, .5), 2, [[-10, -28], [0, -26, 10, -28]]); star(c, 2, -37, 6, 0); fill(c, sh(L.top, .6)); } else { line(c, sh(L.top, .55), 2, [[-17 + sw, -20], [0 + sw, -15, 17 + sw, -20]]); line(c, sh(L.top, -.4), 2.4, [[-9, -40], [0, -37, 9, -40]]); } line(c, '#fff4e0', 3, [[-6, -50], [1, -46, 8, -50]]); }
   c.save(); c.translate(0, -52); c.rotate(p.tilt || 0); c.translate(0, 52);
-  hairBack(c, L, sw);
-  for (const x of z ? [-21] : [-20]) { circ(c, x, -66, 5); paint(c, L.skin, x - 5, -71, 10, 10, 1.8); }
+  if (L.animal) animalHead(c, L, p.mood || 'ok', p.blink); else { hairBack(c, L, sw); if (L.elf) elfEar(c, L);
+  if (!L.elf) for (const x of z ? [-21] : [-20]) { circ(c, x, -66, 5); paint(c, L.skin, x - 5, -71, 10, 10, 1.8); }
   if (z) soft(c, [[-14, -94], [8, -95], [23, -82], [20, -60], [12, -48], [-6, -48], [-22, -58], [-25, -80]]); else soft(c, [[-13, -95], [13, -95], [25, -78], [20, -55], [6, -48], [-8, -49], [-22, -56], [-26, -78]]);
   const g = c.createRadialGradient(-6, -82, 3, 0, -70, 32); g.addColorStop(0, sh(L.skin, .28)); g.addColorStop(.55, L.skin); g.addColorStop(1, sh(L.skin, -.3)); c.fillStyle = g; c.fill(); c.strokeStyle = sh(L.skin, -.66); c.lineWidth = 2; c.stroke();
   if (z) for (const [x, y, r] of [[-15, -62, 3.4], [18, -85, 2.6], [-10, -90, 2.2]]) { circ(c, x, y, r); fill(c, sh(L.skin, -.25)); }
   face(c, L, p.mood || 'ok', p.blink);
-  if (L.hair !== 'none') { if (z) c.globalAlpha *= .98; hairFront(c, L, sw); }
-  if (L.hat) drawHat(c, L.hat); if (L.king) { drawHat(c, 'crown'); }
+  if (L.hair !== 'none') { if (z) c.globalAlpha *= .98; hairFront(c, L, sw); } if (L.beard) beard(c, L.beard); }
+  if (L.hat) { drawHat(c, L.hat); drawFolkHat(c, L.hat); } if (L.king) { drawHat(c, 'crown'); }
   c.restore();
   if (held) { c.save(); c.translate(6 + sin(p.ra[0]) * 11.5 + sin(p.ra[1]) * 11.5, -47 + cos(p.ra[0]) * 11.5 + cos(p.ra[1]) * 11.5); held(c); c.restore(); }
   limb(c, 6, -47, p.ra, p.reach || 11.5, 7, L.top, L.skin); c.restore();
@@ -246,7 +246,7 @@ function drawPet(c, kind, ph, moving, mood, atk = 0, t = 0) {
 const MONSTER_COLS = { blob: ['#4fd6b0', '#ff84c4', '#8fd84a'], furry: ['#7a6cff', '#ff9a4a', '#4db8e8'], bat: ['#9a5ce0', '#e0588f', '#5a78e0'], beast: ['#b0408f'] };
 // how: '' while walking, 'wind' before it strikes, 'stun' when hit, 'ko' when beaten.
 function drawMonster(c, kind, col, ph, t, how = '') {
-  const up = how === 'wind' ? 1 : 0, d = '#2b1c46';
+  if (kind === 'wizard') return drawWizard(c, ph, t, how); const up = how === 'wind' ? 1 : 0, d = '#2b1c46';
   const E = (x, y, r, iris) => { if (how === 'ko' || how === 'stun') { for (const k of [-1, 1]) line(c, d, 2.6, [[x - r * .6, y - r * .6 * k], [x + r * .6, y + r * .6 * k]]); } else { circ(c, x, y, r * 1.18); fill(c, sh(col, -.4)); eye(c, x, y, r, iris, r * .22); } };
   const fang = (x, y, h, w = 4) => { poly(c, [[x - w, y], [x + w, y], [x, y + h]]); fill(c, '#fff6d0'); };
   c.save();

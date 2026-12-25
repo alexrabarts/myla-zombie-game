@@ -1,10 +1,12 @@
 'use strict';
 // The market, the inside of the house, the sleepover and the window scene that opens chapter two.
+// bit: 1 food, 2 drink. fill: how much less hungry you are. The second half grows in the world and is not at the market.
 const FOODS = {
-  apple: { name: 'Apple', cost: 3, bit: 1 }, pizza: { name: 'Pizza', cost: 8, bit: 1 }, pancakes: { name: 'Pancakes', cost: 10, bit: 1 }, cake: { name: 'Cake', cost: 12, bit: 1 },
-  water: { name: 'Water', cost: 2, bit: 2 }, juice: { name: 'Orange juice', cost: 6, bit: 2 }, cocoa: { name: 'Hot chocolate', cost: 8, bit: 2 }, shake: { name: 'Milkshake', cost: 10, bit: 2 },
+  apple: { name: 'Apple', cost: 3, bit: 1, fill: 20 }, pizza: { name: 'Pizza', cost: 8, bit: 1, fill: 45 }, pancakes: { name: 'Pancakes', cost: 10, bit: 1, fill: 50 }, cake: { name: 'Cake', cost: 12, bit: 1, fill: 55 },
+  water: { name: 'Water', cost: 2, bit: 2, fill: 8 }, juice: { name: 'Orange juice', cost: 6, bit: 2, fill: 15 }, cocoa: { name: 'Hot chocolate', cost: 8, bit: 2, fill: 20 }, shake: { name: 'Milkshake', cost: 10, bit: 2, fill: 25 },
+  berries: { name: 'Berries', cost: 5, bit: 1, fill: 15 }, mushroom: { name: 'Mushroom', cost: 5, bit: 1, fill: 12 }, carrot: { name: 'Carrot', cost: 6, bit: 1, fill: 20 }, pumpkin: { name: 'Pumpkin', cost: 9, bit: 1, fill: 30 }, honey: { name: 'Honey', cost: 14, bit: 1, fill: 30 }, elfbread: { name: 'Elf bread', cost: 11, bit: 1, fill: 70 },
 };
-const FOOD_KEYS = Object.keys(FOODS), MARKET = 165;
+const ALL_FOOD = Object.keys(FOODS), FOOD_KEYS = ALL_FOOD.slice(0, 8), MARKET = 165;
 const ROOM = 1560, DOOR = 110, BED = 1430, WINDOWS = [330, 800, 1190], spot = id => 215 + id * 112;
 const wants = id => [FOOD_KEYS[id % 4], FOOD_KEYS[4 + (id * 3 + 1) % 4]];
 
@@ -59,11 +61,11 @@ const BULBS = Array.from({ length: 27 }, (_, i) => [20 + i * 58, -284 + abs(sin(
 
 /* ---------- feeding everybody ---------- */
 const saved = () => G.people.filter(p => p.state !== 'hiding'), needs = p => 3 & ~(G.fed[p.id] || 0), fedCount = () => saved().filter(p => !needs(p)).length + (G.ate === 3) + (mate ? mate.ate === 3 : 0), eaters = () => (mate ? 12 : 11);
-const inBag = bit => FOOD_KEYS.reduce((n, k) => n + (FOODS[k].bit & bit ? G.bag[k] || 0 : 0), 0);
+const inBag = bit => ALL_FOOD.reduce((n, k) => n + (FOODS[k].bit & bit ? G.bag[k] || 0 : 0), 0);
 const stillToBuy = bit => max(0, saved().filter(p => needs(p) & bit).length + (G.ate & bit ? 0 : 1) + (mate && !(mate.ate & bit) ? 1 : 0) - inBag(bit) - (mate ? mate.bag[bit - 1] : 0));
 const price = k => ((k === 'apple' || k === 'water') && G.coins < FOODS[k].cost ? 0 : FOODS[k].cost); // nobody can get stuck without coins
 // Takes one food and one drink out of the bag, as far as they are needed and there.
-function take(need, liked = []) { const got = []; for (const bit of [1, 2]) if (need & bit) { const k = [...liked, ...FOOD_KEYS].find(k => FOODS[k].bit === bit && G.bag[k] > 0); if (k) { G.bag[k]--; got.push(k); } } return got; }
+function take(need, liked = []) { const got = []; for (const bit of [1, 2]) if (need & bit) { const k = [...liked, ...ALL_FOOD].find(k => FOODS[k].bit === bit && G.bag[k] > 0); if (k) { G.bag[k]--; got.push(k); } } return got; }
 const canTake = need => !!((need & 1 && inBag(1)) || (need & 2 && inBag(2)));
 const eatingNow = e => e.eat.got[clamp(floor((e.eat.got.length * 1.5 - e.eat.t) / 1.5), 0, e.eat.got.length - 1)];
 function munch(e, got) { e.eat = { got, t: 1.5 * got.length }; tune([392, 494, 587], .09, .05); burst(e.x, e.y - 58, 10, ['#ffe0a8', '#ff9ccf', '#fff'], 120, false); return got.reduce((b, k) => b | FOODS[k].bit, 0); }
@@ -72,7 +74,7 @@ function ate(p, got) {
   const liked = wants(p.id); G.fed[p.id] = (G.fed[p.id] || 0) | munch(p, got); const fav = got.some(k => liked.includes(k));
   word(p.x, p.y - 118, fav ? 'My favourite!' : 'Yum!', fav ? '#ff9ec0' : '#fff'); if (fav) burst(p.x, p.y - 80, 16, ['#ff5f8f', '#ff9ec0'], 220); checkFed();
 }
-function eatNow() { const got = take(3 & ~G.ate || 3); G.ate |= munch(G.hero, got); G.hero.hp = min(maxHp(), G.hero.hp + 1); word(G.hero.x, -118, 'Yum!', '#ffe27a'); checkFed(); }
+function eatNow() { G.food = 100; const got = take(3 & ~G.ate || 3); G.ate |= munch(G.hero, got); G.hero.hp = min(maxHp(), G.hero.hp + 1); word(G.hero.x, -118, 'Yum!', '#ffe27a'); checkFed(); }
 function checkFed() {
   if (G.step !== 'feed' || (fedCount() < eaters() && mate?.step !== 'bed')) return; G.step = 'bed'; sfx.win(); flash = .3; toast('Everyone is full and happy! Now have a sleepover. Go to your bed.', 8);
 }
@@ -80,16 +82,16 @@ function checkFed() {
 /* ---------- going in and out ---------- */
 function moveTo(x) { const h = G.hero, p = G.petE; h.x = x; h.y = h.vx = h.vy = 0; h.ground = true; h.safe = [x, 0]; p.x = x - 40; p.y = 0; G.trail = []; G.shots = []; for (const d of G.drops) G.coins += d.val; G.drops = []; G.bits = []; G.words = []; cam.x = x; flash = .35; beep(180, 90, .18, 'sine', .08); }
 // Only the people you saved are in the house. The others stay where they hide.
-function goIn(x = DOOR + 50) { G.inside = true; moveTo(x); G.hero.face = 1; for (const p of saved()) { p.rx = p.x = spot(p.id); p.y = 0; p.sp = 0; p.face = p.id % 2 ? 1 : -1; } if (G.step === 'feed') once('hungry', canTake(3) ? 'Give everyone something to eat and drink. Then eat too!' : 'Everyone is hungry! Buy food and drinks at the market outside.', 7); }
-function goOut() { G.inside = false; moveTo(HOME); G.hero.inv = 1.5; for (const p of G.people) if (p.state === 'follow' && !p.by) { p.x = HOME; p.y = 0; } }
+function goIn(x = DOOR + 50) { G.inside = 'home'; moveTo(x); G.hero.face = 1; for (const p of saved()) { p.rx = p.x = spot(p.id); p.y = 0; p.sp = 0; p.face = p.id % 2 ? 1 : -1; } if (G.step === 'feed') once('hungry', canTake(3) ? 'Give everyone something to eat and drink. Then eat too!' : 'Everyone is hungry! Buy food and drinks at the market outside.', 7); }
+function goOut() { const x = G.inside === 'home' ? HOME : HOMES[G.inside].x; G.inside = false; moveTo(x); G.hero.inv = 1.5; for (const p of G.people) if (p.state === 'follow' && !p.by) { p.x = x; p.y = 0; } }
 // What the E key (or the big button) does here and now.
 function findAct() {
   const h = G.hero, near = (x, r) => abs(h.x - x) < r; if (G.scene || G.cine || h.down || !h.ground) return null;
-  if (!G.inside) return h.y < 0 ? null : near(HOME, 50) ? { label: 'Go inside', run: () => goIn() } : near(MARKET, 100) ? { label: 'Buy food', run: () => openShop('food') } : null;
+  if (!G.inside) return worldAct(); if (G.inside !== 'home') return shopAct();
   if (G.step === 'look') return WINDOWS.some(x => near(x, 85)) ? { label: 'Look out of the window', run: () => startScene('look') } : null;
   if (near(DOOR, 50)) return { label: 'Go outside', run: goOut };
   const p = saved().filter(p => near(p.x, 58) && canTake(needs(p))).sort((a, b) => abs(a.x - h.x) - abs(b.x - h.x))[0]; if (p) return { label: `Feed ${p.name}`, run: () => feed(p) };
-  if (G.step === 'bed' && near(BED, 90)) return { label: 'Start the sleepover', run: () => startScene('sleep') };
+  if (G.step === 'bed' && near(BED, 90)) return { label: 'Start the sleepover', run: () => startScene('sleep') }; if (near(BED, 90) && phase() !== 'day' && !frozen()) return { label: 'Sleep until morning', run: () => sleepNow() };
   if (canTake(3 & ~G.ate) || (inBag(3) && h.hp < maxHp())) return { label: 'Eat and drink', run: eatNow }; return null;
 }
 
@@ -100,7 +102,7 @@ const bedX = () => (net.guest ? 1322 : BED); // the host has the bed, a guest ha
 const walkTo = (e, x, v, dt) => { const d = x - e.x, s = min(abs(d), v * dt); e.x += Math.sign(d) * s; e.sp = s / dt; e.ph += s * .06; if (s > .1) e.face = Math.sign(d); };
 const windowSpot = id => WINDOWS[id % 3] + (floor(id / 3) - 1) * 44;
 const asleep = () => (G.scene ? (G.scene.kind === 'sleep' ? G.scene.t > 7.4 : G.scene.t < 5.2) : G.step === 'look');
-function morning() { G.scene = null; G.chapter = 2; G.step = 'look'; G.beaten = []; G.zombies = foes(2).map(makeZombie); const h = G.hero; h.hp = maxHp(); G.petE.hp = PET_LIVES; h.x = BED - (net.guest ? 190 : 130); h.face = -1; G.words = []; setMode('chapter'); sfx.win(); }
+function morning() { G.scene = null; G.chapter = 2; G.step = 'look'; G.beaten = []; G.day++; G.clock = 24; G.got = {}; G.stock = {}; G.jobs = makeJobs(G.day); G.zombies = FOES2.map(makeZombie); for (const f of G.folk) if (f.n.home) f.in = true; const h = G.hero; h.hp = maxHp(); G.petE.hp = PET_LIVES; h.x = BED - (net.guest ? 190 : 130); h.face = -1; G.words = []; setMode('chapter'); sfx.win(); }
 function updateScene(dt) {
   const s = G.scene, h = G.hero, was = s.t, at = t => was < t && s.t >= t; s.t += dt; G.petE.sp = 0;
   if (s.kind === 'sleep') {
@@ -127,9 +129,9 @@ const roomAmbient = dt => { roomLight += ((asleep() && G.scene ? 0 : G.step === 
 // Where the camera looks: [x, zoom].
 const floorAt = () => H * (touchOn ? (innerHeight > innerWidth ? .7 : .72) : .8), roomFloor = z => min(floorAt(), H / 2 + 136 * z); // a wide view sits in the middle of the screen
 function roomCamera() {
-  const s = G.scene, near = min(1.62, floorAt() / 316), wide = clamp(W / (ROOM + 30), 1.05, near); let x = G.hero.x + G.hero.face * 40, z = near;
+  const s = G.scene, ROOM_W = G.inside === 'home' ? ROOM : SHOP_W, near = min(1.62, floorAt() / 316), wide = clamp(W / (ROOM + 30), 1.05, near); let x = G.hero.x + G.hero.face * 40, z = near;
   if (s) { z = wide; x = s.kind === 'sleep' && s.t < 5 ? spot(5) : s.kind === 'sleep' ? 1180 : s.t < 5.2 ? s.x : s.x * .4 + ROOM * .3; if (s.kind === 'look' && s.t < 5.2) z = s.t < 2.4 ? 2.5 : 2; }
-  const half = W / 2 / z; return [half * 2 > ROOM + 40 ? ROOM / 2 : clamp(x, half - 20, ROOM + 20 - half), z];
+  const half = W / 2 / z; return [half * 2 > ROOM_W + 40 ? ROOM_W / 2 : clamp(x, half - 20, ROOM_W + 20 - half), z];
 }
 function drawRoom(level, { orb, lamp, at, shadow, L, R }) {
   const s = G.scene, sleeping = asleep(), bags = G.step === 'bed' || G.step === 'look' || sleeping || (s && s.kind === 'sleep'), scary = s?.kind === 'look' || (G.step === 'fight' && left()), pillow = s?.kind === 'sleep' && s.t < 5, S = roomSprite(level);
@@ -154,7 +156,7 @@ function drawRoom(level, { orb, lamp, at, shadow, L, R }) {
   }
   if (G.step === 'fight' && !s) { const i = floor(time / 3) % 10, p = G.people[i]; if (time % 3 < 2.2) bubble(p.x, -118, ['Go and get them!', 'Be careful!', 'You can do it!'][i % 3]); }
   const pet = G.petE; shadow(pet.x, 0, 24); at(pet.x, 0, pet.face, .92, () => drawPet(fg, G.pet, pet.ph * 3.2, pet.sp > 24, sleeping && s?.kind === 'sleep' ? 'dizzy' : pillow ? 'happy' : '', 0, time));
-  if (mate && mate.inside && !(sleeping && s?.kind === 'sleep')) drawMate(at, shadow, lamp, pillow ? pillowIn : null);
+  if (mate && mateHere() && mate.inside === 'home' && !(sleeping && s?.kind === 'sleep')) drawMate(at, shadow, lamp, pillow ? pillowIn : null);
   const h = G.hero, blanket = () => { fg.save(); fg.translate(BED, -34); fg.scale(1, breathe(3)); soft(fg, [[-30, 14], [-34, -16], [0, -26], [60, -20], [80, -8], [80, 14]]); paint(fg, '#8f6cff', -30, -24, 110, 38); for (const q of [-8, 18, 44]) { star(fg, q, -5, 6); fill(fg, '#ffe27a'); } fg.restore(); };
   if (sleeping && s?.kind === 'sleep') { const inBed = net.guest ? mate?.look : G.look, onFloor = net.guest ? G.look : mate?.look; if (inBed) { at(BED - 8, -38, 1, 1, () => drawPerson(fg, { ...inBed, hat: 'none' }, lying)); blanket(); } if (onFloor) { at(1322, -2, 1, 1, () => drawPerson(fg, { ...onFloor, hat: 'none' }, lying)); fg.save(); fg.translate(1322, 2); fg.scale(1, breathe(5)); soft(fg, [[-20, 0], [-22, -22], [0, -30], [40, -26], [58, -16], [56, 0]]); paint(fg, '#ff84c4', -20, -28, 76, 28); fg.restore(); } }
   else if (pillow) { shadow(h.x, 0, 21); at(h.x, 0, h.face, 1, () => drawPerson(fg, G.look, { ...cheerPose(time), ra: [1.6 + sin(time * 10) * 1.1, 2] }, pillowIn)); }

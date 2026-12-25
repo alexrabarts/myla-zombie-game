@@ -120,7 +120,7 @@ const padSprite = (type, w) => sprite('pad' + type + w, w + 80, 260, w / 2 + 40,
 /* ---------- ground, one tile per region ---------- */
 const TILE = 640;
 const groundSprite = kind => sprite('ground' + kind, TILE, 300, 0, 50, c => {
-  const r = rng(kind.length * 9 + 2), K = { garden: ['#4faa5c', '#7a5236'], woods: ['#2f8f7c', '#54405f'], grave: ['#5f7f86', '#4c446e'], village: ['#8f86ae', '#5a4a66'], beach: ['#f2cd92', '#d9a566'] }[kind];
+  const r = rng(kind.length * 9 + 2), K = { garden: ['#4faa5c', '#7a5236'], woods: ['#2f8f7c', '#54405f'], grave: ['#5f7f86', '#4c446e'], village: ['#8f86ae', '#5a4a66'], beach: ['#f2cd92', '#d9a566'], meadow: ['#8fc04f', '#8a5f3a'], grove: ['#4fb08a', '#6a4a78'], mountain: ['#b4b8dc', '#565080'] }[kind];
   const g = c.createLinearGradient(0, 0, 0, 230); g.addColorStop(0, sh(K[1], .12)); g.addColorStop(1, sh(K[1], -.62)); c.fillStyle = g; c.fillRect(0, 0, TILE, 250);
   const wrap = (x, f) => { for (const o of [-TILE, 0, TILE]) if (x + o > -90 && x + o < TILE + 90) { c.save(); c.translate(x + o, 0); f(); c.restore(); } };
   for (let i = 0; i < 46; i++) { const x = r() * TILE, y = 40 + r() * 180, w = 7 + r() * 24, k = r(); wrap(x, () => { oval(c, 0, y, w, w * .58); paint(c, sh(K[1], (k - .4) * .5), -w, y - w * .5, w * 2, w, 1.4); }); }

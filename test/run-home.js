@@ -21,7 +21,10 @@ async () => {
   o.unfair = []; for (const g of ROUTE) { const rows = {}; for (const x of g.things) if (x.k === 'block') (rows[x.s] ||= []).push(x.lat); for (const s in rows) if (rows[s].length > 2) o.unfair.push([g.i, s]); }
   // the save keeps the corner
   begin(4); mode = 'play'; lastStored = ''; store(); const saved = loadSaves().find(s => s.id === G.id); o.saved = [saved.step, saved.lap]; start(saved); o.loaded = [G.run.leg, mode]; setMode('title'); o.title = document.getElementById('saves').textContent.includes('run home'); start(saved); endRun(); start({}); o.newGame = [G.run, G.step];
-  // beating chapter two starts the run
-  start({ chapter: 2, step: 'fight', saved: PEOPLE.map((_, i) => i), beaten: FOES2.map((_, i) => i).slice(0, -1) }); hit(G.zombies[0], 9999, 1); for (let i = 0; i < 260 && !G.run; i++) tick(); o.begins = [!!G.run, G.step, G.run?.t < 1, G.lap];
+  // the big fight ends in a free town, and the wizard starts the run
+  start({ chapter: 2, step: 'fight', saved: PEOPLE.map((_, i) => i), beaten: FOES2.map((_, i) => i).slice(0, -1) }); hit(G.zombies[0], 9999, 1); for (let i = 0; i < 260; i++) tick(); o.fightWon = [G.step, !!G.run, G.q.lost?.s];
+  start({ chapter: 2, step: 'free', area: 'mountain', saved: PEOPLE.map((_, i) => i), told: { wiz: 1 }, q: { wiz: { s: 1 } } }); hit(G.zombies.find(z => z.kind === 'wizard'), 9999, 1); for (let i = 0; i < 400 && mode === 'play'; i++) tick(); o.sorry = [mode, document.getElementById('chatText').textContent.slice(0, 16)]; press('e'); o.begins = [!!G.run, G.run?.to, G.step, G.q.wiz.s];
+  // a journey never hurts: a player who does nothing still arrives, on every road
+  o.roads = []; for (const [a, b] of [...ROADS, ...ROADS.map(r => r.slice().reverse())]) { start({ area: a, clock: 60, coins: 50, q: { m2: { s: 1 }, wiz: { s: 1 } } }); const hp = G.hero.hp; travel(b); let t = 0; while (G.run && mode === 'play' && t < 90) { tick(); t += D; } if (G.area !== b || G.hero.hp !== hp || mode !== 'play') o.roads.push([a, b, G.area, G.hero.hp, mode]); o.longest = Math.max(o.longest || 0, Math.round(t)); }
   render = realRender; requestAnimationFrame = realFrame; return o;
 }
