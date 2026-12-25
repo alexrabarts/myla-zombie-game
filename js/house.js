@@ -111,7 +111,7 @@ function updateScene(dt) {
     if (s.t > 14) morning();
   } else {
     if (at(1.1)) { sfx.hurt(); word(s.x, -140, '!', '#ff5f7a'); }
-    if (at(2.4)) { const text = 'THERE IS MORE ZOMBIES AND MONSTERS!'; G.say = { text, t: 4, x: s.x }; speak(text); G.shake = 14; }
+    if (at(2.4)) { const text = 'THERE IS MORE ZOMBIES AND MONSTERS!'; G.say = { text, t: 4, x: s.x }; speak(text, true); G.shake = 14; }
     if (s.t > 5.2) { if (at(5.2)) { G.shake = 10; for (const f of [900, 1100, 1300, 1000]) beep(f, f * 1.5, .7, 'sawtooth', .025, Math.random() * .4); toast('Everyone else screams!', 3); } if (!s.mine) { walkTo(h, WINDOWS[0] + 84, 430, dt); h.vx = h.sp > 5 ? 300 : 0; } for (const p of G.people) { walkTo(p, windowSpot(p.id), 420 + p.id * 14, dt); if (p.sp < 5) p.face = p.x < WINDOWS[p.id % 3] ? 1 : -1; } if (Math.random() < dt * 5) word(from(G.people, Math.random).x, -128, from(['AAAH!', 'EEEK!', 'OH NO!', 'HELP!'], Math.random), '#fff'); }
     if (s.t > 10.5) { G.scene = null; G.step = 'fight'; toast('The zombies are back, and they brought monsters! Go outside and beat them all!', 8); store(); }
   }

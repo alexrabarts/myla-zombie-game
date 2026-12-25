@@ -8,7 +8,7 @@ let post = null; try { post = makeRenderer(view); } catch (e) { console.error(e)
 
 /* ---------- tuning ---------- */
 const HOME = 640, SEA0 = 6600, SEA1 = 9040, WORLD = 9900, WATERLINE = 1;
-const GRAV = 2200, JUMP = 850, WALK = 285, RUN = 430, PET_LIVES = 3, DEATH_COST = 10;
+const GRAV = 2200, JUMP = 850, JUMP2 = 760, WALK = 285, RUN = 430, PET_LIVES = 3, DEATH_COST = 10;
 const COIN = [5, 10, 20, 35, 60], HOUSE_COST = [0, 40, 130, 350, 800];
 const SEAL_CHANCE = .05; // each time you make a character
 const WEAPONS = {
@@ -77,11 +77,11 @@ const following = () => G.people.filter(p => p.state !== 'hiding');
 let ac;
 function beep(f, f2, dur = .12, type = 'triangle', vol = .06, delay = 0) { if (muted || !ac) return; const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(max(30, f2), t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur); }
 const tune = (n, d = .1, v = .07, type) => n.forEach((f, i) => beep(f, f, d * 2.6, type, v, i * d));
-const sfx = { jump: () => beep(280, 640, .16), swing: () => beep(520, 160, .1, 'sine', .08), hit: () => beep(200, 70, .12, 'sawtooth', .06), shoot: () => beep(880, 1500, .12, 'sine', .06), ko: () => { beep(520, 90, .35, 'triangle', .1); tune([880, 1175], .06, .04); }, coin: () => beep(1180, 1760, .08, 'sine', .04), hurt: () => beep(330, 90, .3, 'sawtooth', .07), happy: () => tune([523, 659, 784, 1047]), revive: () => tune([392, 523, 659, 784, 1047, 1319], .13), save: () => tune([659, 880]), splash: () => { beep(900, 120, .3, 'sine', .09); beep(300, 700, .2, 'sine', .05, .1); }, win: () => tune([523, 523, 523, 659, 784, 659, 784, 1047], .16, .09), build: () => tune([196, 262, 330, 392, 523, 784], .15, .08) };
+const sfx = { jump: () => beep(280, 640, .16), jump2: () => { beep(480, 1080, .18); beep(960, 1500, .12, 'sine', .04, .05); }, swing: () => beep(520, 160, .1, 'sine', .08), hit: () => beep(200, 70, .12, 'sawtooth', .06), shoot: () => beep(880, 1500, .12, 'sine', .06), ko: () => { beep(520, 90, .35, 'triangle', .1); tune([880, 1175], .06, .04); }, coin: () => beep(1180, 1760, .08, 'sine', .04), hurt: () => beep(330, 90, .3, 'sawtooth', .07), happy: () => tune([523, 659, 784, 1047]), revive: () => tune([392, 523, 659, 784, 1047, 1319], .13), save: () => tune([659, 880]), splash: () => { beep(900, 120, .3, 'sine', .09); beep(300, 700, .2, 'sine', .05, .1); }, win: () => tune([523, 523, 523, 659, 784, 659, 784, 1047], .16, .09), build: () => tune([196, 262, 330, 392, 523, 784], .15, .08) };
 
 /* ---------- feedback ---------- */
 // Messages are written for a keyboard; on a tablet they name the button or the gesture.
-const TOUCH_WORDS = [[/press Z\./i, 'tap Shop.'], [/Press Q\./, 'Tap Upgrade.'], [/ with J\./, '. Tap Jump, or swipe up.'], [/ \(E\)/, ''], [/^Hold 2 down to talk\.$/, 'Tap Talk to talk.']];
+const TOUCH_WORDS = [[/press Z\./i, 'tap Shop.'], [/Press Q\./, 'Tap Upgrade.'], [/ with J\./, '. Tap Jump, or swipe up. Do it again in the air to go higher.'], [/ \(E\)/, ''], [/^Hold 2 down to talk\.$/, 'Tap Talk to talk.']];
 function toast(msg, secs = 4) { if (touchOn) for (const [a, b] of TOUCH_WORDS) msg = msg.replace(a, b); const d = document.createElement('div'); d.textContent = msg; $('toasts').append(d); while ($('toasts').children.length > 2) $('toasts').firstChild.remove(); setTimeout(() => d.remove(), secs * 1000); }
 function once(id, msg, s = 6) { if (!G.told[id]) { G.told[id] = 1; toast(msg, s); } }
 const word = (x, y, text, col = '#ffe27a') => G.words.push({ x, y, text, col, t: 1.2 });
@@ -122,7 +122,7 @@ function start(s) {
   G = newGame(s); hudCache = {}; $('toasts').innerHTML = ''; setMode('play'); dawn = targetDawn(); flash = .6;
   if (G.step === 'look') goIn(BED - 130);
   toast(G.step === 'look' ? WAKE : G.step === 'feed' ? HUNGRY : G.beaten.length || G.step ? `Welcome back, ${G.name}!` : `Beat every zombie, ${G.name}! Then the sun comes up and you can save the people.`, 7);
-  if (touchOn) setTimeout(() => { if (mode === 'play') once('touch', 'Slide your left thumb to walk. Tap to punch. Swipe up to jump.', 9); }, 1500);
+  if (touchOn) setTimeout(() => { if (mode === 'play') once('touch', 'Slide your left thumb to walk. Tap to punch. Swipe up to jump, and again in the air to go higher.', 9); }, 1500);
 }
 function openCreator() { lucky = Math.random() < SEAL_CHANCE; if (!lucky && petPick === 'seal') petPick = 'bunny'; buildCreator(); setMode('create'); if (lucky) { toast('LUCKY! A seal pup wants to be your pet!', 8); sfx.happy(); } }
 function finishCreator() {
@@ -174,15 +174,27 @@ function openSay() { held2 = true; setMode('say'); sayT = 20; $('sayBox').value 
 function finishSay() {
   const text = $('sayBox').value.trim(); setMode('play'); if (!text) return; G.say = { text, t: 4 + text.length * .06 }; speak(text); share({ k: 'say', text });
 }
-function speak(text) {
-  if ('speechSynthesis' in window && !muted) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text), v = speechSynthesis.getVoices().find(v => v.localService && v.lang.startsWith('en')); if (v) u.voice = v; u.pitch = 1.35; speechSynthesis.speak(u); }
+// The nicest female voices first, by the names that iPads, Macs, Windows and Android give them. Only voices inside the device: an online voice would send what a child types to a company.
+const GIRLS = ['serena', 'kate', 'stephanie', 'martha', 'sonia', 'libby', 'maisie', 'ava', 'zoe', 'allison', 'susan', 'karen', 'samantha', 'matilda', 'catherine', 'moira', 'fiona', 'tessa', 'nicky', 'joelle', 'noelle', 'aria', 'jenny', 'michelle', 'hazel', 'zira', 'linda', 'heera', 'isha', 'veena', 'gba', 'gbc', 'gbg', 'fis', 'tpf', 'tpc', 'sfg', 'iob', 'iog', 'female', 'shelley', 'sandy', 'flo', 'kathy', 'victoria'];
+const NOT_GIRLS = /\b(daniel|arthur|oliver|jamie|aaron|alex|fred|ralph|junior|albert|tom|lee|rishi|gordon|nathan|evan|eddy|reed|rocko|grandpa|grandma|george|ryan|thomas|david|mark|guy|james|ravi|male|gbb|gbd|rjs|iol|iom|tpd|bad news|good news|bahh|bells|boing|bubbles|cellos|jester|organ|superstar|trinoids|whisper|wobble|zarvox|deranged|hysterical|bruce|agnes|princess)\b/i;
+function pickVoice(all) {
+  const rank = v => { const words = `${v.name} ${v.voiceURI}`.toLowerCase().split(/[^a-z]+/), n = GIRLS.findIndex(g => words.includes(g)), male = n < 0 && NOT_GIRLS.test(v.name); return (male ? 1000 : n < 0 ? 500 : n) - (/premium|enhanced|natural/i.test(v.name + v.voiceURI) && !male ? 60 : 0) - (/en.gb/i.test(v.lang) ? 5 : 0); };
+  const list = all.filter(v => v.localService && /^en/i.test(v.lang)).map(v => [rank(v), v]).sort((a, b) => a[0] - b[0]); return list.length ? { voice: list[0][1], girl: list[0][0] < 400, man: list[0][0] > 900 } : null;
+}
+const canTalk = 'speechSynthesis' in window; if (canTalk) speechSynthesis.getVoices(); // the browser starts to load the voices
+let voiceReady = false; // an iPad only talks after a tap has started it once
+function wakeVoice() { if (voiceReady || !canTalk) return; voiceReady = true; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); }
+function speak(text, shout) {
+  if (!canTalk || muted) return; if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+  const loud = text.length > 3 && text === text.toUpperCase(), u = new SpeechSynthesisUtterance(loud ? text.toLowerCase() : text), all = speechSynthesis.getVoices(), p = pickVoice(all), own = all.find(v => v.localService); if (all.length && !own) return; // some voices spell out capital letters
+  u.lang = p ? p.voice.lang : 'en-GB'; if (own) u.voice = p ? p.voice : own; u.pitch = (p?.girl ? 1.12 : p?.man ? 1.7 : 1.3) + (shout || loud ? .15 : 0); u.rate = shout || loud ? 1.05 : .95; u.volume = 1; speak.last = u; speechSynthesis.speak(u);
 }
 
 /* ---------- movement ---------- */
 const overSea = x => x > SEA0 && x < SEA1;
 let dropUntil = 0; // a swipe down drops you for a moment
 function moveHero(e, dt) {
-  if (G.inside) { e.x = clamp(e.x + e.vx * dt, 60, ROOM - 40); e.vy += GRAV * dt; e.y = min(0, e.y + e.vy * dt); e.ground = e.y >= 0; if (e.ground) e.vy = 0; return; }
+  if (G.inside) { e.x = clamp(e.x + e.vx * dt, 60, ROOM - 40); e.vy += GRAV * dt; e.y = min(0, e.y + e.vy * dt); if (e.y < -190) { e.y = -190; e.vy = max(0, e.vy); } e.ground = e.y >= 0; if (e.ground) e.vy = 0; return; }
   e.x = clamp(e.x + e.vx * dt, 60, WORLD - 60); const py = e.y; e.vy += GRAV * dt; e.y += e.vy * dt; e.ground = false; const drop = keys.arrowdown || keys.s || stick.y > .75 || performance.now() < dropUntil;
   if (e.vy >= 0) {
     for (const l of STATIC) if (abs(e.x - l.x) < l.w / 2 + 8 && py <= l.y + 1 && e.y >= l.y && !(drop && l.y < -20)) { e.y = l.y; e.vy = 0; e.ground = true; e.safe = [l.x > SEA0 - 60 ? 6560 : e.x, l.y]; }
@@ -278,7 +290,13 @@ function update(dt) {
   } else {
     const dir = stick.x ? Math.sign(stick.x) : (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0), v = (stick.x ? RUN * abs(stick.x) : keys.u ? RUN : WALK) * (1 + G.ups.shoes * .1); h.vx += (dir * v - h.vx) * min(1, dt * 13); if (dir) h.face = dir; h.ph += abs(h.vx) * dt * .036;
     if (h.ground && keys.u && dir && Math.random() < dt * 18) burst(h.x - dir * 12, h.y - 2, 1, ['#d8cfe8'], 60, false, -60);
-    if (keys.jump > 0) { keys.jump -= dt; if (h.ground) { h.vy = -JUMP; keys.jump = 0; h.ground = false; sfx.jump(); burst(h.x, h.y, 5, ['#d8cfe8'], 90, false); } } moveHero(h, dt); if (keys.p && (touchOn || G.weapon === 'slinger')) attack(); if (h.y > 46) splash(); if (!running()) return;
+    if (h.ground) h.twice = false; h.spin = max(0, (h.spin || 0) - dt * 2.4);
+    if (keys.jump > 0) {
+      keys.jump -= dt;
+      if (h.ground) { h.vy = -JUMP; keys.jump = 0; h.ground = false; sfx.jump(); burst(h.x, h.y, 5, ['#d8cfe8'], 90, false); }
+      else if (!h.twice) { h.vy = -JUMP2; keys.jump = 0; h.twice = true; h.spin = 1; sfx.jump2(); burst(h.x, h.y - 6, 16, GOLD, 170); } // one more jump in the air, until you land
+    }
+    moveHero(h, dt); if (keys.p && (touchOn || G.weapon === 'slinger')) attack(); if (h.y > 46) splash(); if (!running()) return;
   }
   // The pet and the saved people walk in your footsteps, so they can follow you over the water.
   const T = G.trail, l = T[0]; if (!l || Math.hypot(l.x - h.x, l.y - h.y) > 5) { T.unshift({ x: h.x, y: h.y, f: h.face }); if (T.length > 170) T.pop(); }
@@ -313,8 +331,9 @@ function render(dt) {
   dawn += (target - dawn) * min(1, dt * (show ? 1.1 : .5));
   // camera
   const homeZ = min(1.22, 560 / (houseTop(level) + 40)), cine = G.cine && playing(); let tx = h.x + h.face * 70, tz = 1.22 + (homeZ - 1.22) * nearHome(); if (overSea(h.x)) tz = 1.12;
+  if (!h.ground) tz = min(tz, H * (touchOn ? .7 : .8) / (150 - h.y + (h.vy < 0 ? h.vy * h.vy / 2 / GRAV : 0))); // step back when you jump high, so your head stays on the screen
   if (show || won || cine) { tx = HOME; tz = show ? min(1.0, 400 / houseTop(level)) : homeZ; } if (making) { tz = innerHeight > innerWidth ? 2.3 : 2.7; tx = HX + 28 + (innerWidth > innerHeight ? W * .2 / tz : 0); }
-  if (room) [tx, tz] = roomCamera(); const half = W / 2 / tz, k = min(1, dt * (cine ? 3.4 : 5.5)); if (!room) tx = clamp(tx, half - 120, WORLD + 320 - half); cam.x += (tx - cam.x) * k; cam.z += (tz - cam.z) * k * .7; if (abs(tx - cam.x) > 3500 && !cine) cam.x = tx;
+  if (room) [tx, tz] = roomCamera(); const half = W / 2 / tz, k = min(1, dt * (cine ? 3.4 : 5.5)); if (!room) tx = clamp(tx, half - 120, WORLD + 320 - half); cam.x += (tx - cam.x) * k; cam.z += (tz - cam.z) * min(1, k * (!room && !h.ground && tz < cam.z ? 1.7 : .7)); if (abs(tx - cam.x) > 3500 && !cine) cam.x = tx;
   const tall = innerHeight > innerWidth, z = cam.z, gy = room ? roomFloor(z) : H * (making ? (tall ? .36 : .86) : touchOn && !show && !won ? (tall ? .7 : .72) : .8), jx = (Math.random() - .5) * G.shake, jy = (Math.random() - .5) * G.shake, vw = W / 2 / z + 60, L = cam.x - vw, R = cam.x + vw, vis = (x, w = 260) => x > L - w && x < R + w;
   const night = 1 - clamp((dawn - .12) / .5);
   const world = (c, q) => c.setTransform(S * q * z, 0, 0, S * q * z, (W / 2 - cam.x * z + jx) * S * q, (gy + jy) * S * q);
@@ -382,7 +401,7 @@ function drawHero(e, L, at, shadow, won, making) {
   const armed = w !== 'fist' && !won && !e.down;
   if (armed) p.ra = w === 'slinger' ? [1.35, 1.6] : [.8, 1.9];
   if (a > 0 && !e.down) { const k = 1 - a; if (w === 'fist') { p.ra = [1.5, 1.55]; p.reach = 11.5 + sin(k * PI) * 13; p.tilt = .14; } else if (w === 'slinger') p.ra = [1.5 + a * .5, 1.6 + a * .6]; else { const s = 3 - k * 2.6; p.ra = [s, s - .2]; p.tilt = .16; } }
-  at(e.x, e.y, e.face, 1, () => drawPerson(fg, L, p, armed ? c => { c.rotate(w === 'slinger' ? 0 : a > 0 ? -(1 - a) * -1.9 - 1.3 : w === 'hammer' ? -.5 : -.7); drawWeapon(c, w); } : null));
+  at(e.x, e.y, e.face, 1, () => { if (e.spin > 0 && !e.ground && !e.down) { fg.translate(0, -48); fg.rotate((1 - e.spin) * TAU); fg.translate(0, 48); } drawPerson(fg, L, p, armed ? c => { c.rotate(w === 'slinger' ? 0 : a > 0 ? -(1 - a) * -1.9 - 1.3 : w === 'hammer' ? -.5 : -.7); drawWeapon(c, w); } : null); });
   if (a > .15 && w !== 'slinger') { const k = 1 - a, r = w === 'fist' ? 40 : WEAPONS[w].reach * .74; gw.save(); gw.translate(e.x + e.face * (w === 'fist' ? 34 : 12), e.y - 48); gw.scale(e.face, 1); gw.globalAlpha = a * .85; gw.lineCap = 'round'; for (const [lw, c] of [[17, w === 'hammer' ? '#ff6fae66' : '#8fd0ff55'], [6, '#ffffffcc']]) { gw.strokeStyle = c; gw.lineWidth = lw * a; gw.beginPath(); gw.arc(0, 0, r, -1.7 + k * 1.2, -.7 + k * 2.1); gw.stroke(); } gw.restore(); }
 }
 function drawZombie(z, at, shadow, orb, lamp) {
@@ -447,6 +466,7 @@ function steer(e) {
   const c = min(1, STICK / (Math.hypot(dx, dy) || 1)), x = dx / STICK; stick.x = abs(x) < .2 ? 0 : clamp(Math.sign(x) * (.35 + abs(x) * .7), -1, 1); stick.y = dy / STICK; if (stick.y > .75 && abs(x) < .5) stick.x = 0;
   $('stick').style.left = `${stick.ox}px`; $('stick').style.top = `${stick.oy}px`; $('stick').firstChild.style.transform = `translate(${dx * c}px,${dy * c}px)`;
 }
+for (const ev of ['click', 'keydown']) addEventListener(ev, wakeVoice);
 addEventListener('pointerdown', e => {
   wake(); if (e.pointerType === 'touch') setTouch(true); const b = e.target.closest('[data-hold]');
   if (b) { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* the finger is already up */ } b.classList.add('down'); return press(b.dataset.hold); }

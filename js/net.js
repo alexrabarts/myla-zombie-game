@@ -66,7 +66,7 @@ const HEAR = {
   hello(m) { if (net.guest || net.on) return; mate = blankMate(m); net.on = true; toast(`${mate.name} is here! Fight together.`, 6); sfx.happy(); if (mode === 'friend') setMode('play'); },
   me(m) {
     if (!mate || !Array.isArray(m.h) || !Array.isArray(m.p)) return; const h = mate.hero, p = mate.pet, first = !mate.seen, room = !!m.i !== mate.inside; mate.seen = true; mate.inside = !!m.i; mate.busy = !!m.b; mate.ate = num(m.t, 0, 3) | 0; mate.bag = [num(m.g?.[0], 0, 999), num(m.g?.[1], 0, 999)]; mate.eat = FOODS[m.e] ? m.e : null; mate.step = pick(STEPS, m.s);
-    const [x, y, vx, vy, face, hp, top, atk, down, inv, ground] = m.h; Object.assign(h, { tx: num(x, 0, WORLD), ty: num(y, -2000, 400), vx: num(vx, -900, 900), vy: num(vy, -2000, 2000), face: face < 0 ? -1 : 1, hp: num(hp, 0, 30), max: num(top, 1, 30, 5), down: num(down, 0, 3), inv: num(inv, 0, 3), ground: !!ground, weapon: WEAPONS[m.w] ? m.w : 'fist' }); if (num(atk, 0, 1) > h.atk + .3) h.atk = num(atk, 0, 1);
+    const [x, y, vx, vy, face, hp, top, atk, down, inv, ground] = m.h; if (!first && !ground && !h.ground && num(vy, -2000, 2000) < h.vy - 250) { h.spin = 1; burst(h.x, h.y - 6, 12, GOLD, 170); } Object.assign(h, { tx: num(x, 0, WORLD), ty: num(y, -2000, 400), vx: num(vx, -900, 900), vy: num(vy, -2000, 2000), face: face < 0 ? -1 : 1, hp: num(hp, 0, 30), max: num(top, 1, 30, 5), down: num(down, 0, 3), inv: num(inv, 0, 3), ground: !!ground, weapon: WEAPONS[m.w] ? m.w : 'fist' }); if (num(atk, 0, 1) > h.atk + .3) h.atk = num(atk, 0, 1);
     const [px, py, pf, php, pa, psp] = m.p; Object.assign(p, { tx: num(px, 0, WORLD), ty: num(py, -2000, 400), face: pf < 0 ? -1 : 1, hp: num(php, 0, 3), sp: num(psp, 0, 900) }); if (num(pa, 0, 1) > p.atk + .3) p.atk = num(pa, 0, 1);
     if (first || room || abs(h.tx - h.x) > 700) { h.x = h.tx; h.y = h.ty; p.x = p.tx; p.y = p.ty; mate.trail = []; }
     const house = num(m.l, 1, 5, 1) | 0; if (house > G.house && !G.cine) { G.house = house; flash = .5; sfx.build(); toast(`${mate.name} made your house bigger! It is now a ${HOUSES[house - 1].name}.`, 5); }
@@ -93,7 +93,7 @@ function netTick(now, dt) {
   if (net.on && quiet > 3500 !== net.quiet) { net.quiet = !net.quiet; if (net.quiet) toast(`Waiting for ${mate.name}...`, 4); }
   if (!net.on) { if (!net.guest && net.ready && settledDown()) { net.ready = false; send({ k: 'world', id: G.id, name: G.name, look: G.look, pet: G.pet, chapter: G.chapter, step: G.step, beaten: G.beaten, saved: following().map(p => p.id), fed: G.fed, house: G.house }); } return; }
   const h = mate.hero, p = mate.pet, k = min(1, dt * 16); if (Number.isFinite(h.tx)) { h.x += (h.tx - h.x) * k; h.y += (h.ty - h.y) * k; p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k; }
-  h.ph += abs(h.vx) * dt * .036; p.ph += p.sp * dt * .04; h.atk = max(0, h.atk - dt * 4.2); p.atk = max(0, p.atk - dt * 3); h.inv = max(0, h.inv - dt); p.inv = max(0, p.inv - dt); if (mate.say && (mate.say.t -= dt) <= 0) mate.say = null;
+  h.ph += abs(h.vx) * dt * .036; p.ph += p.sp * dt * .04; h.atk = max(0, h.atk - dt * 4.2); h.spin = max(0, (h.spin || 0) - dt * 2.4); p.atk = max(0, p.atk - dt * 3); h.inv = max(0, h.inv - dt); p.inv = max(0, p.inv - dt); if (mate.say && (mate.say.t -= dt) <= 0) mate.say = null;
   const T = mate.trail, l = T[0]; if (!mate.inside && (!l || Math.hypot(l.x - h.x, l.y - h.y) > 5)) { T.unshift({ x: h.x, y: h.y }); if (T.length > 170) T.pop(); }
   if (G.step === 'feed' && !G.scene) checkFed();
   if (now - net.sent < 50) return; net.sent = now; net.n++; const e = G.hero, q = G.petE;
