@@ -179,11 +179,12 @@ function clockDawn() { const c = G.clock, mix = (a, b, k) => a + (b - a) * clamp
 const clockText = () => { const p = phase(), left = Math.ceil((p === 'night' ? FULL_T : DAY_T + DUSK_T) - G.clock), t = `${floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; return frozen() ? `Day ${G.day}` : `${p === 'night' ? 'Morning in' : 'Nightfall in'} <b>${t}</b>`; };
 function makeJobs(day) { const r = rng(day * 13 + 5), kinds = ['wood', 'berries', 'mushroom', 'apple', 'carrot', 'shell', 'pumpkin', 'crystal']; return Array.from({ length: 3 }, () => { const k = kinds.splice(floor(r() * kinds.length), 1)[0], n = k === 'crystal' ? 2 : 3 + floor(r() * 3); return { k, n, pay: Math.round(n * (itemValue(k) || 2) * 2.2) + 10 }; }); }
 function newDay() {
-  G.day++; G.clock = 0; G.got = {}; G.stock = {}; G.jobs = makeJobs(G.day); G.spawned = 0; G.petE.hp = PET_LIVES; if (G.step !== 'fight') { for (const z of G.zombies) if (z.night && z.state !== 'ko') burst(z.x, z.y - 40, 16, ['#b8ffd0', '#9fd8ff', '#ffe27a'], 200, true, -260); G.zombies = G.zombies.filter(z => !z.night || z.state === 'ko'); if (!G.zombies.length) dayFoes(); }
-  for (const f of G.folk) if (f.in) { f.in = false; f.x = f.door; } toast(`Good morning! It is day ${G.day}. Everything has grown back.`, 5); tune([523, 659, 784, 1047], .14, .05); store();
+  const bad = nightOver();
+  G.day++; G.clock = 0; G.got = {}; G.stock = {}; G.jobs = makeJobs(G.day); G.spawned = 0; G.petE.hp = PET_LIVES; G.hero.ar = maxShield(); if (G.step !== 'fight') { for (const z of G.zombies) if (z.night && z.state !== 'ko') burst(z.x, z.y - 40, 16, ['#b8ffd0', '#9fd8ff', '#ffe27a'], 200, true, -260); G.zombies = G.zombies.filter(z => !z.night || z.state === 'ko'); if (!G.zombies.length) dayFoes(); }
+  for (const f of G.folk) if (f.in) { f.in = false; f.x = f.door; } toast(`Good morning! It is day ${G.day}. ${bad ? hurtText() : 'Everything has grown back.'}`, bad ? 8 : 5); if (bad) setTimeout(() => { if (mode === 'play' && !G.guard.shutters) once('guard', 'Shutters, a strong door and a fence protect your house at night. Press Q.', 7); }, 8500); tune([523, 659, 784, 1047], .14, .05); store();
 }
-function sleepNow(from) { if (!from) share({ k: 'sleep' }); G.clock = FULL_T; G.hero.hp = maxHp(); flash = 1; dawn = .3; tune([523, 440, 392, 330, 262], .22, .05, 'sine'); newDay(); }
-function nightfall() { toast('It is night! The zombies are here. Fight them, or go home and sleep.', 6); beep(110, 70, 1.2, 'sawtooth', .06); beep(165, 90, 1.4, 'sine', .07, .2); }
+function sleepNow(from) { if (!from) share({ k: 'sleep' }); G.clock = FULL_T; G.hero.hp = maxHp(); flash = 1; dawn = .3; tune([523, 440, 392, 330, 262], .22, .05, 'sine'); newDay(); if (strength() < 50) { G.hero.hp = max(3, maxHp() - 2); toast('Brrr! Cold wind came in through the holes. Mend your house, and you will sleep better.', 7); } }
+function nightfall() { toast('It is night! The zombies are here, and they want to break your house. Fight them, or go home and sleep.', 6); beep(110, 70, 1.2, 'sawtooth', .06); beep(165, 90, 1.4, 'sine', .07, .2); }
 function dusk() {
   toast('It is getting dark. The villagers are scared, and the shops are shutting!', 6); for (let i = 0; i < 4; i++) beep(660, 640, .9, 'sine', .06, i * .7);
   if (done('m1')) { const r = rng(G.day * 7 + 1), list = ['h1', 'h2', 'h3', 'h4'].filter(h => !G.broken.includes(h)); for (let i = 0; i < 2 && list.length > 1; i++) G.broken.push(list.splice(floor(r() * list.length), 1)[0]); if (G.broken.length) setTimeout(() => { if (mode === 'play') once(`mend${G.day}`, 'Some houses in the town have broken doors. Mend them before night, and get 20 coins for each!', 7); }, 5000); }
@@ -222,7 +223,7 @@ function updateFolk(dt) {
     if ((f.wait -= dt) < 0) { f.wait = 2 + Math.random() * 4; f.to = f.n.x + (Math.random() - .5) * 150; } const to = hide ? f.door + (stay ? 80 : 0) : f.to, d = to - f.x, v = hide ? 190 : 46, s = min(abs(d), v * dt); f.x += Math.sign(d) * s; f.sp = s / dt; f.ph += s * .06; if (s > .05) f.face = Math.sign(d); if (hide && !stay && abs(d) < 5) { f.in = true; beep(160, 90, .15, 'square', .03); }
   }
 }
-function tickClock(dt) { if (frozen() || (net.guest && mate)) return; const was = phase(); G.clock += dt; if (G.clock >= FULL_T) newDay(); else if (was !== phase()) phase() === 'dusk' ? dusk() : nightfall(); }
+function tickClock(dt) { if (frozen() || (net.guest && mate)) return; const was = phase(); G.clock += dt; if (G.clock >= FULL_T) newDay(); else { if (was !== phase()) phase() === 'dusk' ? dusk() : nightfall(); if (phase() === 'night') wearNight((G.clock - DAY_T - DUSK_T) / NIGHT_T); } }
 function updateWorld(dt) {
   const h = G.hero; tickClock(dt);
   if (!frozen()) { const was = G.food; G.food = max(0, G.food - dt * .3); if (was >= 30 && G.food < 30) toast('Your tummy rumbles. Eat something! Open your bag, or press E when you have food.', 6); if (G.food <= 0 && (G.starve = (G.starve || 0) + dt) > 14) { G.starve = 0; if (h.hp > 1) { h.hp--; sfx.hurt(); toast('You are too hungry! Find fruit, or buy a snack.', 5); } } }
@@ -240,7 +241,7 @@ function worldAct() {
   for (const f of G.folk) if (!f.in) add(f.x, 62, `Talk to ${f.n.name}`, () => talk(f.n), -30); else if (waiting(f.n)) add(f.door, 80, `Knock: ${f.n.name}`, () => { beep(190, 120, .09, 'square', .05); beep(190, 120, .09, 'square', .05, .16); talk(f.n); }, -30); // people who hide still open the door for a finished mission
   for (const o of a.homes) { if (G.broken.includes(o.id)) { const k = lacks(MEND); add(o.x, 90, k ? 'Look at the broken house' : 'Mend the house', k ? () => toast(`To mend it you need a hammer, 3 wood and 2 nails. You still need: ${itemName(k).toLowerCase()}.`, 6) : () => mendHouse(o.id), -20); } if (SHOPS[o.id]) add(o.x, 60, shut(o.id) ? `${SHOPS[o.id].name}: closed` : `Go into the ${SHOPS[o.id].name.toLowerCase()}`, shut(o.id) ? () => toast('The shop is shut for the night. Come back in the morning.', 4) : () => goShop(o.id)); }
   for (const x of a.signs) add(x, 80, 'Look at the map and go', () => openMap(true)); if (a.board) add(a.board, 80, 'Look for a job', () => openShop('board')); a.trees.forEach((x, i) => { if (!(G.got[G.area] || []).includes(`t${i}`)) add(x, 60, 'Chop wood', () => chop(i, x)); });
-  if (G.area === 'town') { add(HOME, 50, 'Go inside', () => goIn()); if (phase() === 'day' || G.step === 'feed') add(MARKET, 100, 'Buy food', () => openShop('food')); }
+  if (G.area === 'town') { add(HOME, 50, 'Go inside', () => goIn()); if (G.wear) add(fixX(), 60, 'Mend your house', mendAct); if (phase() === 'day' || G.step === 'feed') add(MARKET, 100, 'Buy food', () => openShop('food')); }
   list.sort((p, q) => p[0] - q[0]); if (list.length) return list[0][1]; const k = bestFood(); return G.food < 35 && k ? { label: `Eat ${itemName(k).toLowerCase()}`, run: () => eatItem(k) } : null;
 }
 const bestFood = () => Object.keys(FOODS).filter(k => has(k) && FOODS[k].bit === 1 && !Object.keys(G.q).some(id => active(id) && QUESTS[id].bring?.[k])).sort((a, b) => FOODS[a].fill - FOODS[b].fill)[0];
@@ -266,7 +267,7 @@ function talk(n) {
 function goShop(id) { G.inside = id; moveTo(SHOP_DOOR + 60); G.hero.face = 1; if (!G.told[`in${id}`]) once(`in${id}`, `Welcome! Go to the counter to buy, swap and sell.`, 4); }
 function shopAct() { const h = G.hero, s = SHOPS[G.inside]; return abs(h.x - SHOP_DOOR) < 50 ? { label: 'Go outside', run: goOut } : abs(h.x - COUNTER) < 170 ? { label: `Talk to ${s.keeper[0]}`, run: () => openShop(G.inside) } : null; }
 function openShop(kind) {
-  const again = mode === 'shop' && openShop.kind === kind, list = $('shopList'), at = list.parentNode.scrollTop; openShop.kind = kind; setMode('shop'); const s = SHOPS[kind]; $('shopName').textContent = s ? s.name : { up: 'Upgrades', buy: 'Weapons and treats', food: 'Market', bag: 'My bag', quests: 'My missions', board: 'Jobs for today' }[kind]; $('shopCoins').textContent = `${Math.floor(G.coins)} coins`; list.innerHTML = '';
+  const again = mode === 'shop' && openShop.kind === kind, list = $('shopList'), at = list.parentNode.scrollTop; openShop.kind = kind; setMode('shop'); const s = SHOPS[kind]; $('shopName').textContent = s ? s.name : { up: 'Upgrades', buy: 'Shop', food: 'Market', bag: 'My bag', quests: 'My missions', board: 'Jobs for today' }[kind]; $('shopCoins').textContent = `${Math.floor(G.coins)} coins`; list.innerHTML = '';
   const head = text => { const e = document.createElement('h3'); e.className = 'head'; e.textContent = text; list.append(e); };
   const card = (title, text, cost, off, act, label) => {
     const d = document.createElement('div'); d.className = 'card'; d.innerHTML = '<canvas width="176" height="132"></canvas><h3></h3><p></p>'; d.children[1].textContent = title; d.children[2].textContent = text;
@@ -274,7 +275,7 @@ function openShop(kind) {
   };
   const thing = (k, ...rest) => { const c = card(itemName(k), ...rest); c.scale(1.35, 1.35); drawItem(c, k); }, stock = k => 6 - (G.stock[kind + k] || 0), left = (k, d) => { G.stock[kind + k] = (G.stock[kind + k] || 0) + d; };
   if (s) {
-    head('Buy'); for (const k in s.sells) { const tool = k === 'hammer' || k === 'axe', own = tool && has(k); thing(k, own ? 'You have one.' : tool ? (k === 'axe' ? 'You chop trees faster, and get more wood.' : 'You need it to mend houses.') : `You have ${G.bag[k] || 0}.${FOODS[k] ? ' You can eat it.' : ''}`, s.sells[k], own ? 'You have it' : !tool && stock(k) < 1 ? 'Sold out today' : '', () => { G.bag[k] = (G.bag[k] || 0) + 1; left(k, 1); }); } if (s.gear) gearCards(card);
+    head('Buy'); for (const k in s.sells) { const tool = k === 'hammer' || k === 'axe', own = tool && has(k); thing(k, own ? 'You have one.' : tool ? (k === 'axe' ? 'You chop trees faster, and get more wood.' : 'You need it to mend houses.') : `You have ${G.bag[k] || 0}.${FOODS[k] ? ' You can eat it.' : ''}`, s.sells[k], own ? 'You have it' : !tool && stock(k) < 1 ? 'Sold out today' : '', () => { G.bag[k] = (G.bag[k] || 0) + 1; left(k, 1); }); } if (s.gear) gearCards(card, head);
     head('Swap'); for (const [a, n, b, m] of s.swaps) { const key = `>${a}`, c = card(`${many(a, n)} for ${many(b, m)}`, `You have ${G.bag[a] || 0} of ${n}.`, 0, !has(a, n) ? 'Not enough' : stock(key) < 1 ? 'No more today' : '', () => { useItems({ [a]: n }); G.bag[b] = (G.bag[b] || 0) + m; left(key, 2); }, 'Swap'); c.save(); c.translate(-20, 0); drawItem(c, a); c.translate(42, 0); drawItem(c, b); c.restore(); }
     const mine = Object.keys(G.bag).filter(k => has(k) && canSell(k)).sort((a, b) => s.likes.includes(b) - s.likes.includes(a)); head(mine.length ? 'Sell' : 'You have nothing to sell yet'); for (const k of mine) thing(k, `${s.likes.includes(k) ? `${s.keeper[0]} loves this! ` : ''}You have ${G.bag[k]}.`, 0, '', () => { useItems({ [k]: 1 }); G.coins += pays(kind, k); }, `Sell for ${pays(kind, k)}`);
   } else if (kind === 'bag') {
@@ -288,7 +289,7 @@ function openShop(kind) {
   } else if (kind === 'food') {
     const f = stillToBuy(1), d = stillToBuy(2), all = f * 6 + d * 4; if (G.step === 'feed') { const c = card('Party basket', f + d ? `Everything you still need: ${f} food and ${d} drinks.` : 'You have enough for everyone.', all, !(f + d) ? 'Your bag is full' : '', () => { G.bag.pizza = (G.bag.pizza || 0) + f; G.bag.juice = (G.bag.juice || 0) + d; }); c.save(); c.translate(-16, -6); drawFood(c, 'pizza'); c.translate(32, 0); drawFood(c, 'juice'); c.restore(); rr(c, -34, 6, 68, 22, 6); paint(c, '#c98a55', -34, 6, 68, 22); }
     for (const k of FOOD_KEYS) thing(k, `${FOODS[k].bit === 1 ? 'Food' : 'Drink'}. You have ${G.bag[k] || 0}.`, price(k), (G.bag[k] || 0) > 98 ? 'Your bag is full' : '', () => { G.bag[k] = (G.bag[k] || 0) + 1; });
-  } else if (kind === 'buy') gearCards(card); else upgradeCards(card);
+  } else if (kind === 'buy') gearCards(card, head); else upgradeCards(card, head);
   list.parentNode.scrollTop = again ? at : 0;
 }
 

@@ -41,3 +41,10 @@ iPad typing and taps (`test/tablet.js` guards these; it cannot show a real iPad 
 People who hide at dusk still open the door when you have a finished mission for them (`waiting()`). A found thing goes to both players (`found`), so either can hand it in. A player without a name is "You" only on their own screen; `friendName()` makes it "Friend" on the other. `#room=CODE` in the address joins a room (`fromLink()`), and the QR code holds that address.
 
 Frame rate: every reload has to paint 291 sprites again. `frame()` does that on the title screen and in menus; in play it goes slowly. `watchSpeed()` picks the picture size, looks again later, and keeps the answer for a day. Before you blame the code for a steady 30, look at the battery: a browser can hold the rate at 30 when the battery is low.
+
+House, weapons and armour (25 December 2026): "every night the zombies should damage your house a bit and you should be able to upgrade it with shutters etc. also add some armour and weapons to fight zombies".
+- `G.wear` is the damage (0 to 90, so the house never disappears and never loses a level). `G.night` counts this night. The damage follows the clock, not the zombies you see, so it also happens while you are away or asleep. Every way to end a night must call `nightOver()`.
+- `G.guard` holds the levels of the guards. Both players share the house, so the higher level wins (`bestGuard`). The host counts the damage (`keeper()`); a repair travels as `fix`.
+- Even with every guard a night costs `NIGHT_LEAST`, because the brief says every night.
+- `worksSprite()` keeps one picture of the damage and the guards, and paints it again when they change. Do not give each state its own sprite: a tablet runs out of memory.
+- A weapon with `shot` shoots; one with `reach` swings. A new kind of shot also needs a place in the `shot` list in `js/net.js` and in the drawing of shots in `render`.

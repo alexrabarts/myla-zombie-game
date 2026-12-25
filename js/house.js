@@ -102,7 +102,7 @@ const bedX = () => (net.guest ? 1322 : BED); // the host has the bed, a guest ha
 const walkTo = (e, x, v, dt) => { const d = x - e.x, s = min(abs(d), v * dt); e.x += Math.sign(d) * s; e.sp = s / dt; e.ph += s * .06; if (s > .1) e.face = Math.sign(d); };
 const windowSpot = id => WINDOWS[id % 3] + (floor(id / 3) - 1) * 44;
 const asleep = () => (G.scene ? (G.scene.kind === 'sleep' ? G.scene.t > 7.4 : G.scene.t < 5.2) : G.step === 'look');
-function morning() { G.scene = null; G.chapter = 2; G.step = 'look'; G.beaten = []; G.day++; G.clock = 24; G.got = {}; G.stock = {}; G.jobs = makeJobs(G.day); G.zombies = FOES2.map(makeZombie); for (const f of G.folk) if (f.n.home) f.in = true; const h = G.hero; h.hp = maxHp(); G.petE.hp = PET_LIVES; h.x = BED - (net.guest ? 190 : 130); h.face = -1; G.words = []; setMode('chapter'); sfx.win(); }
+function morning() { nightOver(); G.hero.ar = maxShield(); G.scene = null; G.chapter = 2; G.step = 'look'; G.beaten = []; G.day++; G.clock = 24; G.got = {}; G.stock = {}; G.jobs = makeJobs(G.day); G.zombies = FOES2.map(makeZombie); for (const f of G.folk) if (f.n.home) f.in = true; const h = G.hero; h.hp = maxHp(); G.petE.hp = PET_LIVES; h.x = BED - (net.guest ? 190 : 130); h.face = -1; G.words = []; setMode('chapter'); sfx.win(); }
 function updateScene(dt) {
   const s = G.scene, h = G.hero, was = s.t, at = t => was < t && s.t >= t; s.t += dt; G.petE.sp = 0;
   if (s.kind === 'sleep') {
@@ -159,9 +159,9 @@ function drawRoom(level, { orb, lamp, at, shadow, L, R }) {
   if (mate && mateHere() && mate.inside === 'home' && !(sleeping && s?.kind === 'sleep')) drawMate(at, shadow, lamp, pillow ? pillowIn : null);
   const h = G.hero, blanket = () => { fg.save(); fg.translate(BED, -34); fg.scale(1, breathe(3)); soft(fg, [[-30, 14], [-34, -16], [0, -26], [60, -20], [80, -8], [80, 14]]); paint(fg, '#8f6cff', -30, -24, 110, 38); for (const q of [-8, 18, 44]) { star(fg, q, -5, 6); fill(fg, '#ffe27a'); } fg.restore(); };
   if (sleeping && s?.kind === 'sleep') { const inBed = net.guest ? mate?.look : G.look, onFloor = net.guest ? G.look : mate?.look; if (inBed) { at(BED - 8, -38, 1, 1, () => drawPerson(fg, { ...inBed, hat: 'none' }, lying)); blanket(); } if (onFloor) { at(1322, -2, 1, 1, () => drawPerson(fg, { ...onFloor, hat: 'none' }, lying)); fg.save(); fg.translate(1322, 2); fg.scale(1, breathe(5)); soft(fg, [[-20, 0], [-22, -22], [0, -30], [40, -26], [58, -16], [56, 0]]); paint(fg, '#ff84c4', -20, -28, 76, 28); fg.restore(); } }
-  else if (pillow) { shadow(h.x, 0, 21); at(h.x, 0, h.face, 1, () => drawPerson(fg, G.look, { ...cheerPose(time), ra: [1.6 + sin(time * 10) * 1.1, 2] }, pillowIn)); }
-  else if (h.eat) { const b = bite(h); shadow(h.x, 0, 21); at(h.x, 0, h.face, 1, () => drawPerson(fg, G.look, { ...idlePose(time), ...b[0] }, b[1])); }
-  else if (s?.kind === 'look' && (s.mine ? s.t > 1.1 : s.t > 5.2 && h.vx === 0)) { shadow(h.x, 0, 21); at(h.x, 0, h.face, 1, () => drawPerson(fg, G.look, { ...scaredPose(time), ...(s.t > 2.4 && s.t < 5.2 ? { la: [-2.2, -2.7], ra: [2.2, 2.7] } : {}) })); }
+  else if (pillow) { shadow(h.x, 0, 21); at(h.x, 0, h.face, 1, () => drawPerson(fg, dressed(G.look, G.armour), { ...cheerPose(time), ra: [1.6 + sin(time * 10) * 1.1, 2] }, pillowIn)); }
+  else if (h.eat) { const b = bite(h); shadow(h.x, 0, 21); at(h.x, 0, h.face, 1, () => drawPerson(fg, dressed(G.look, G.armour), { ...idlePose(time), ...b[0] }, b[1])); }
+  else if (s?.kind === 'look' && (s.mine ? s.t > 1.1 : s.t > 5.2 && h.vx === 0)) { shadow(h.x, 0, 21); at(h.x, 0, h.face, 1, () => drawPerson(fg, dressed(G.look, G.armour), { ...scaredPose(time), ...(s.t > 2.4 && s.t < 5.2 ? { la: [-2.2, -2.7], ra: [2.2, 2.7] } : {}) })); }
   else drawHero(s && s.kind === 'sleep' ? { ...h, vx: 300, ground: true } : h, G.look, at, shadow, false, false);
   lamp(h.x, h.y - 60, 200, '#ffe2b8', .35 * on);
 }

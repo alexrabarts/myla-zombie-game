@@ -6,6 +6,10 @@ A cartoon browser game about a magical world. You walk and jump in 2D, and you t
 
 **Day and night.** A timer shows how long it is until nightfall. By day you explore, pick fruit, chop wood, trade and do missions. At dusk the sky turns pink, the villagers run home and the shops shut. At night the zombies come: fight them, or sleep in your bed until morning.
 
+**Your house at night.** Every night the zombies damage your house a bit. Beat zombies in the town to save some of it. Mend it outside with wood and nails, or pay a builder. Shutters, a strong door, a spiky fence and a star cannon protect it (Q). A house in bad shape is cold, and you wake up with two hearts fewer.
+
+**Weapons and armour.** Nine weapons, from fists to a bubble blaster, a boomerang and a rainbow wand. Three kinds of armour give you blue shields, which take a hit before your hearts do and come back slowly (Z).
+
 **The story.** Mend the broken house for the mayor. Then collect 5 map pieces: from the elves, the fairies, the deer people, the good monsters, and one for finding 10 lost people. The lost people bring the old chapters with them: the market, the sleepover, the window and the big fight. The full map shows the way to the wizard who makes the zombies. Beat the wizard, run home from the giant, and the world is safe.
 
 **Things to do.** 11 more missions, 3 new jobs each day on the notice board (one after the other), houses to mend with wood, nails and a hammer, and 7 shops. Every shop likes different things and pays more for them, so elf things sell well to fairies. You get hungry, so eat fruit or buy a snack.
@@ -39,6 +43,7 @@ On a tablet: slide the left thumb to walk (further to run), tap or hold Punch to
 - `js/scenery.js`: houses, plants, ground and hills, painted once into sprites.
 - `js/folk.js`: elves, fairies, animals and the wizard, their houses, the shops inside, and the things you carry.
 - `js/world.js`: the places, the people, missions, shops, the clock, the map and the wizard's fight. Most text and prices are here.
+- `js/defence.js`: the damage to your house each night, what protects it, and the armour.
 - `js/house.js`: the market, the food, the inside of the house, the sleepover and the window scene.
 - `js/run.js`: the 3D roads and the run home. `js/run-art.js`: everybody seen from behind, the roads and the things in the way.
 - `js/net.js`: playing with a friend. `js/vendor/peerjs.min.js` loads only when somebody uses it.
@@ -51,6 +56,7 @@ On a tablet: slide the left thumb to walk (further to run), tap or hold Punch to
 - `test/unlock.js`: missions open one at a time in each place, and never run out early.
 - `test/speed.js`: the picture size on slow devices, and painting ahead on the title screen.
 - `test/tablet.js`: typing, two-finger taps, and handing in the baby bunny by day, at dusk and at night.
+- `test/home-defence.js`: the damage each night, mending, the guards, the armour and every weapon.
 - `test/together*.js`: two copies of the game in one page, joined by a real room code.
 
 The talking uses the best female voice on the device, so it sounds different on an iPad and on a Windows computer. It never uses an online voice, because that would send what a child types to a company.

@@ -12,8 +12,10 @@ const GRAV = 2200, JUMP = 850, JUMP2 = 760, WALK = 285, RUN = 430, PET_LIVES = 3
 const COIN = [5, 10, 20, 35, 60], HOUSE_COST = [0, 40, 130, 350, 800];
 const SEAL_CHANCE = .05; // each time you make a character
 const WEAPONS = {
-  fist: { name: 'Fists', cost: 0, dmg: 1, reach: 74, cd: .34, text: 'Bonk!' }, knife: { name: 'Knife', cost: 30, dmg: 2, reach: 92, cd: .34, text: 'Twice as strong as a punch.' },
-  slinger: { name: 'Star Slinger', cost: 90, dmg: 2, reach: 0, cd: .36, text: 'Shoots stars from far away.' }, hammer: { name: 'Rainbow Hammer', cost: 220, dmg: 5, reach: 112, cd: .5, text: 'Hits everything near you.' },
+  fist: { name: 'Fists', cost: 0, dmg: 1, reach: 74, cd: .34, text: 'Bonk!' }, knife: { name: 'Knife', cost: 30, dmg: 2, reach: 92, cd: .34, text: 'Twice as strong as a punch.' }, pan: { name: 'Frying Pan', cost: 60, dmg: 3, reach: 90, cd: .44, text: 'BONG! Heavy, but a little slow.' },
+  slinger: { name: 'Star Slinger', cost: 90, dmg: 2, reach: 0, cd: .36, shot: 'star', text: 'Shoots stars from far away.' }, sword: { name: 'Knight Sword', cost: 130, dmg: 3.6, reach: 116, cd: .32, text: 'Fast, long and strong.' },
+  bubbles: { name: 'Bubble Blaster', cost: 170, dmg: 1.5, reach: 0, cd: .42, shot: 'bubble', text: 'Traps zombies in a bubble, so they cannot move.' }, hammer: { name: 'Rainbow Hammer', cost: 220, dmg: 5, reach: 112, cd: .5, text: 'Hits everything near you.' },
+  boomerang: { name: 'Boomerang', cost: 280, dmg: 3, reach: 0, cd: .6, shot: 'boom', text: 'Flies through all the zombies, and comes back.' }, wand: { name: 'Rainbow Wand', cost: 420, dmg: 2.6, reach: 0, cd: .4, shot: 'star', n: 3, text: 'Shoots three stars at once.' },
 };
 const UPS = {
   power: { name: 'Stronger hits', text: 'You hit harder.', cost: n => 25 * 2 ** n, max: 5 }, hearts: { name: 'One more heart', text: 'You start with more lives.', cost: n => 30 * 2 ** n, max: 5 },
@@ -28,9 +30,9 @@ const keys = {}, cam = { x: HOME, y: 0, z: 1 };
 let look = { ...makeLook(6, true), hat: 'none' }, heroName = '', petPick = 'bunny';
 let G; G = newGame();
 function newGame(s = {}) {
-  const g = { id: `${Date.now()}-${floor(Math.random() * 1e6)}`, coins: 0, house: 1, ups: { power: 0, hearts: 0, shoes: 0, pet: 0 }, own: ['fist'], weapon: 'fist', beaten: [], saved: [], pet: petPick, name: heroName || 'You', look: { ...look }, told: {}, chapter: 1, step: '', bag: {}, fed: {}, ate: 0, lap: 0, day: 1, clock: 24, got: {}, stock: {}, jobs: makeJobs(1), q: {}, broken: ['h1'], track: 'm1', area: 'town', food: 80, ...s };
+  const g = { id: `${Date.now()}-${floor(Math.random() * 1e6)}`, coins: 0, house: 1, ups: { power: 0, hearts: 0, shoes: 0, pet: 0 }, own: ['fist'], weapon: 'fist', beaten: [], saved: [], pet: petPick, name: heroName || 'You', look: { ...look }, told: {}, chapter: 1, step: '', bag: {}, fed: {}, ate: 0, lap: 0, day: 1, clock: 24, got: {}, stock: {}, jobs: makeJobs(1), q: {}, broken: ['h1'], track: 'm1', area: 'town', food: 80, armour: 'none', wear: 0, guard: noGuards(), night: calmNight(), ...s };
   if (g.name === 'You' && heroName) g.name = heroName; if (g.saved.length === 10 && !g.step) g.step = 'feed';
-  g.hero = { x: HOME + 190, y: 0, vx: 0, vy: 0, face: 1, w: 28, h: 88, hp: 5 + g.ups.hearts, inv: 0, atk: 0, cd: 0, ph: 0, ground: true, down: 0, safe: [HOME + 190, 0] };
+  g.hero = { x: HOME + 190, y: 0, vx: 0, vy: 0, face: 1, w: 28, h: 88, hp: 5 + g.ups.hearts, ar: ARMOUR[g.armour].n, arT: 0, inv: 0, atk: 0, cd: 0, ph: 0, ground: true, down: 0, safe: [HOME + 190, 0] };
   g.petE = { x: HOME + 130, y: 0, face: 1, hp: s.petHp ?? PET_LIVES, inv: 0, atk: 0, cd: 0, ph: 0, sp: 0 };
   g.people = PEOPLE.map(p => ({ ...p, x: p.hx, y: p.hy, face: -1, ph: p.id, sp: 0, state: g.step || g.saved.includes(p.id) ? 'home' : 'hiding' }));
   Object.assign(g, { zombies: [], folk: [], bolts: [], boss: null, kos: 0, shots: [], drops: [], bits: [], words: [], trail: [], cine: null, scene: null, inside: false, act: null, say: null, shake: 0, run: null }); return g;
@@ -72,7 +74,7 @@ function loadSaves() {
   return all.filter(s => s && s.v === 3 && s.id).sort((a, b) => b.at - a.at);
 }
 function writeSaves(all) { try { localStorage.setItem(KEY, JSON.stringify(all.slice(0, MAX_SAVES))); localStorage.removeItem(OLD_KEY); return true; } catch { return false; } }
-const KEEP = ['coins', 'house', 'ups', 'own', 'weapon', 'beaten', 'pet', 'name', 'look', 'told', 'chapter', 'step', 'bag', 'fed', 'ate', 'lap', 'day', 'clock', 'got', 'stock', 'jobs', 'q', 'broken', 'track', 'area', 'food'];
+const KEEP = ['coins', 'house', 'ups', 'own', 'weapon', 'beaten', 'pet', 'name', 'look', 'told', 'chapter', 'step', 'bag', 'fed', 'ate', 'lap', 'day', 'clock', 'got', 'stock', 'jobs', 'q', 'broken', 'track', 'area', 'food', 'armour', 'wear', 'guard', 'night'];
 let lastStored = '', storeT = 0;
 function store(change) {
   if (!['play', 'pause', 'shop', 'say', 'chat', 'map'].includes(mode) || G.scene || (G.cine && !G.cine.done)) return true; // the coins for a house are spent before it is built
@@ -128,15 +130,18 @@ function buildCreator() {
   $('petText').textContent = `Your ${PETS[petPick].name.toLowerCase()} fights with ${PETS[petPick].weapon}.`;
 }
 // The cards for weapons and treats, and for upgrades. openShop in world.js lays them out.
-function gearCards(card) {
-    for (const k in WEAPONS) { const w = WEAPONS[k], own = G.own.includes(k); const c = card(w.name, w.text, w.cost, G.weapon === k ? 'In your hand' : own ? 'Use this' : '', () => { if (!own) G.own.push(k); G.weapon = k; }); if (k === 'fist') { c.scale(3, 3); circ(c, 0, 0, 5); paint(c, G.look.skin, -5, -5, 10, 10, 1); } else { c.translate(-12, k === 'hammer' ? 24 : 0); c.scale(.95, .95); drawWeapon(c, k); } }
+function gearCards(card, head) {
+    head('Weapons');
+    for (const k in WEAPONS) { const w = WEAPONS[k], own = G.own.includes(k); const c = card(w.name, w.text, w.cost, G.weapon === k ? 'In your hand' : own ? 'Use this' : '', () => { if (!own) G.own.push(k); G.weapon = k; }); if (k === 'fist') { c.scale(3, 3); circ(c, 0, 0, 5); paint(c, G.look.skin, -5, -5, 10, 10, 1); } else { c.translate(k === 'boomerang' ? -14 : ['pan', 'sword', 'wand'].includes(k) ? -22 : -12, k === 'hammer' ? 24 : 0); c.scale(.95, .95); drawWeapon(c, k); } }
+    head('Armour'); armourCards(card); head('Treats');
     let c = card('Sandwich', 'Fills up all your hearts.', 15, G.hero.hp >= maxHp() ? 'You feel fine' : '', () => { G.hero.hp = maxHp(); }); poly(c, [[-24, 12], [0, -18], [26, 12]]); paint(c, '#ffe0a8', -24, -18, 50, 30); line(c, '#58c96f', 5, [[-20, 13], [22, 13]]); line(c, '#ff5f6d', 4, [[-18, 17], [20, 17]]);
     c = card('Pet treat', 'Fills up all the hearts of your pet.', 15, G.petE.hp >= PET_LIVES ? 'Pet feels fine' : '', () => { G.petE.hp = PET_LIVES; }); c.scale(1.3, 1.3); drawBone(c);
 }
-function upgradeCards(card) {
+function upgradeCards(card, head) {
+    head('Your house'); guardCards(card);
     if (G.house < 5) { const h = G.house, cost = HOUSE_COST[h]; const c = card(HOUSES[h].name, `Every zombie gives you ${COIN[h]} coins, not ${COIN[h - 1]}.`, cost, '', () => { setMode('play'); G.cine = { t: 4.4, done: false }; }); c.scale(.085, .085); stamp(c, houseSprite(h + 1), 0, 330); }
     else card('Gigantic Mansion', 'Your house cannot get any bigger!', 0, 'Finished', () => {});
-    for (const k in UPS) { const u = UPS[k], n = G.ups[k]; const c = card(u.name, `${u.text} Level ${n} of ${u.max}.`, u.cost(n), n >= u.max ? 'Finished' : '', () => { G.ups[k]++; if (k === 'hearts') G.hero.hp++; }); if (k === 'power') { star(c, 0, 0, 26); paint(c, '#ffb03a', -24, -24, 48, 48); } if (k === 'hearts') { c.scale(1.7, 1.7); soft(c, [[0, -6], [-9, -15], [-17, -4], [0, 16], [17, -4], [9, -15]]); paint(c, '#ff5f7a', -15, -14, 30, 28); } if (k === 'shoes') { c.scale(2.6, 2.6); soft(c, [[-9, -9], [0, -9], [13, -1], [12, 5], [-9, 5], [-9, -1]]); paint(c, G.look.shoe, -9, -9, 22, 14, 1.2); } if (k === 'pet') { c.translate(-6, 24); c.scale(.62, .62); drawPet(c, G.pet, 0, false, 'happy'); } }
+    head('You and your pet'); for (const k in UPS) { const u = UPS[k], n = G.ups[k]; const c = card(u.name, `${u.text} Level ${n} of ${u.max}.`, u.cost(n), n >= u.max ? 'Finished' : '', () => { G.ups[k]++; if (k === 'hearts') G.hero.hp++; }); if (k === 'power') { star(c, 0, 0, 26); paint(c, '#ffb03a', -24, -24, 48, 48); } if (k === 'hearts') { c.scale(1.7, 1.7); soft(c, [[0, -6], [-9, -15], [-17, -4], [0, 16], [17, -4], [9, -15]]); paint(c, '#ff5f7a', -15, -14, 30, 28); } if (k === 'shoes') { c.scale(2.6, 2.6); soft(c, [[-9, -9], [0, -9], [13, -1], [12, 5], [-9, 5], [-9, -1]]); paint(c, G.look.shoe, -9, -9, 22, 14, 1.2); } if (k === 'pet') { c.translate(-6, 24); c.scale(.62, .62); drawPet(c, G.pet, 0, false, 'happy'); } }
 }
 
 /* ---------- talking: hold 2, then type ---------- */
@@ -182,15 +187,17 @@ function splash() {
 /* ---------- fighting ---------- */
 function attack() {
   const h = G.hero, w = WEAPONS[G.weapon]; if (h.cd > 0 || h.down > 0) return; h.cd = w.cd; h.atk = 1; const dmg = w.dmg * (1 + G.ups.power * .4);
-  if (G.inside) return sfx.swing(); if (!w.reach) { sfx.shoot(); shoot({ x: h.x + h.face * 40, y: h.y - 46, vx: h.face * 780, vy: 0, kind: 'star', dmg, t: 1 }); return; }
+  if (G.inside) return sfx.swing(); if (w.shot) { sfx.shoot(); const n = w.n || 1; for (let i = 0; i < n; i++) shoot({ x: h.x + h.face * 40, y: h.y - 46, vx: h.face * (w.shot === 'bubble' ? 560 : 780), vy: (i - (n - 1) / 2) * 90, kind: w.shot, dmg, t: 1.05 }); return; }
   sfx.swing(); let any = false;
   for (const z of G.zombies) { const dx = (z.x - h.x) * h.face; if (z.state !== 'ko' && abs(z.y - h.y) < 90 && dx > (G.weapon === 'hammer' ? -90 : -22) && dx < w.reach + z.size * 14) { hit(z, dmg, Math.sign(z.x - h.x) || h.face); any = true; } }
   if (any) G.shake = max(G.shake, G.weapon === 'hammer' ? 9 : 4);
 }
 const shoot = s => { G.shots.push(s); share({ k: 'shot', x: s.x, y: s.y, vx: s.vx, vy: s.vy, s: s.kind }); };
-function hit(z, dmg, dir) {
-  if (slave()) { z.flash = .14; sfx.hit(); burst(z.x + dir * -8, z.y - 60 * z.size, 6, GOLD, 260); return send({ k: 'hit', id: z.id, r: G.area, d: dmg, f: dir }); } // the host decides
+function hit(z, dmg, dir, trap) {
+  if (trap && !z.boss) z.trap = 1.9;
+  if (slave()) { z.flash = .14; sfx.hit(); burst(z.x + dir * -8, z.y - 60 * z.size, 6, GOLD, 260); return send({ k: 'hit', id: z.id, r: G.area, d: dmg, f: dir, b: trap ? 1 : 0 }); } // the host decides
   z.hp -= dmg; z.flash = .14; sfx.hit(); burst(z.x + dir * -8, z.y - 60 * z.size, 6, GOLD, 260);
+  if (z.hp > 0 && z.trap > 0) { z.vx = 0; z.vy = -120; z.state = 'stun'; z.t = z.trap; return; }
   if (z.hp > 0 && z.state === 'wind' && Math.random() < .55) return; // some zombies hit back anyway
   if (z.hp > 0) { z.vx = dir * (z.boss ? 90 : 290); z.vy = z.boss ? 0 : -170; z.state = 'stun'; z.t = z.boss ? .14 : .28; return; }
   share({ k: 'ko', id: z.id, r: G.area, f: dir }); knock(z, dir);
@@ -200,10 +207,12 @@ function knock(z, dir) {
   z.state = 'ko'; z.t = 3; z.pose = from(KO_POSES, Math.random); z.vx = dir * 130; z.vy = -560; if (G.step === 'fight') G.beaten.push(z.id); G.kos++; for (const id in QUESTS) if (QUESTS[id].beat && active(id) && ++G.q[id].n === QUESTS[id].beat) toast(`You did it! Go back to ${folkOf(QUESTS[id].who).name}.`, 5); if (z.kind === 'wizard') G.after = 2.2; sfx.ko(); word(z.x, z.y - 110 * z.size, from(['POW!', 'BONK!', 'SPLAT!', 'WHOOPS!', 'BOP!'], Math.random));
   const pay = COIN[G.house - 1] * (z.boss ? 5 : 1); if (G.inside || abs(z.x - G.hero.x) > 1400) G.coins += pay; else for (let i = 0; i < 5; i++) G.drops.push({ x: z.x, y: z.y - 40, vx: (Math.random() - .5) * 340, vy: -260 - Math.random() * 280, val: pay / 5, t: 0 });
   if (G.kos % 4 === 0) { const e = G.hero.hp < maxHp() ? G.hero : G.petE.hp > 0 && G.petE.hp < PET_LIVES ? G.petE : null; if (e) { e.hp++; word(e.x, e.y - 125, '+1 heart', '#ff9ec0'); } }
+  if (z.night && G.area === 'town') { if (keeper()) holdNight(); else if (!mateHere()) share({ k: 'held' }); }
   const n = left(); if (G.step === 'fight' && n && n % 5 === 0) toast(`${n} left!`, 2.5);
 }
 function hurt(e, n = 1, soft) {
-  if (e.inv > 0 || e.hp <= 0 || G.hero.down > 0) return; e.hp -= n; e.inv = 1.4; sfx.hurt(); G.shake = max(G.shake, 7); burst(e.x, e.y - 40, 12, ['#ff5f7a', '#ffb0c0'], 240);
+  if (e.inv > 0 || e.hp <= 0 || G.hero.down > 0) return; if (e === G.hero && !soft && shieldTakes(e)) { e.inv = 1.2; e.vy = -220; G.shake = max(G.shake, 4); word(e.x, e.y - 125, 'CLANG!', '#9fd8ff'); return burst(e.x, e.y - 40, 14, ['#9fd8ff', '#ffffff'], 260); }
+  e.hp -= n; e.inv = 1.4; sfx.hurt(); G.shake = max(G.shake, 7); burst(e.x, e.y - 40, 12, ['#ff5f7a', '#ffb0c0'], 240);
   if (e === G.petE) { if (e.hp <= 0) toast(`Oh no, your ${PETS[G.pet].name.toLowerCase()} fell asleep! It cannot save you now. Buy a pet treat: press Z.`, 6); return; }
   if (!soft) e.vy = -330; if (e.hp > 0) return;
   if (G.petE.hp > 0) { e.down = 2.6; e.vx = 0; sfx.revive(); once('revive', `Your ${PETS[G.pet].name.toLowerCase()} is bringing you back!`, 4); } else die();
@@ -213,7 +222,7 @@ const afresh = () => (net.on ? {} : G.step === 'fight' ? { beaten: [] } : {});
 function die() { const lost = min(DEATH_COST, G.coins); G.coins -= lost; store({ ...afresh(), petHp: PET_LIVES }); $('deadText').textContent = net.on && !G.run ? `You and your pet are both out of lives. You lost ${lost} coins. ${mate.name} is still playing, so go back and help!` : G.run ? `The giant monster caught you! You lost ${lost} coins. You start again at the last corner.` : `You and your pet are both out of lives. You lost ${lost} coins${G.step === 'fight' ? ', and the zombies and monsters are back' : ''}. You keep everything else.`; setMode('dead'); }
 function restart() {
   if (G.run) return startRun(true);
-  if (net.on) { const h = G.hero; h.hp = maxHp(); h.inv = 3; h.down = 0; G.petE.hp = PET_LIVES; if (!G.inside) moveTo(AREAS[G.area].start); return setMode('play'); }
+  if (net.on) { const h = G.hero; h.hp = maxHp(); h.ar = maxShield(); h.inv = 3; h.down = 0; G.petE.hp = PET_LIVES; if (!G.inside) moveTo(AREAS[G.area].start); return setMode('play'); }
   const s = { id: G.id, saved: following().map(p => p.id) }; for (const k of KEEP) s[k] = G[k]; start({ ...s, ...afresh() }); }
 
 // Both players can be chased, but not in the house, in a menu or while a pet brings them back.
@@ -221,16 +230,17 @@ const targets = () => [!G.inside && (mode === 'play' || !net.on) && G.hero, mate
 const reachable = () => targets().flatMap(e => (e.down > 0 ? [] : e.side ? [e, mate.pet] : [e, G.petE]));
 const strike = e => { if (!e.side) return hurt(e); e.inv = 1.4; send({ k: 'hurt', w: e.side }); };
 function updateZombie(z, dt) {
-  z.flash = max(0, z.flash - dt); z.vy += GRAV * dt; z.y = min(0, z.y + z.vy * dt); if (z.y >= 0) z.vy = 0; if (z.kind === 'bat' && z.state !== 'ko') { z.y = -30 + sin(time * 3 + z.seed) * 13; z.vy = 0; }
+  z.flash = max(0, z.flash - dt); z.trap = max(0, (z.trap || 0) - dt); z.vy += GRAV * dt; z.y = min(0, z.y + z.vy * dt); if (z.y >= 0) z.vy = 0; if (z.kind === 'bat' && z.state !== 'ko') { z.y = -30 + sin(time * 3 + z.seed) * 13; z.vy = 0; }
   if (z.state === 'ko') { z.t -= dt; if (z.y < 0) z.x += z.vx * dt; if (z.t < .7 && !z.gone) { z.gone = true; burst(z.x, z.y - 30, 22, ['#b8ffd0', '#9fd8ff', '#ffe27a'], 170, true, -260); } return z.t > 0; }
   if (slave()) { if (Number.isFinite(z.tx)) { const k = min(1, dt * 14); z.x += (z.tx - z.x) * k; z.y += (z.ty - z.y) * k; z.vy = 0; z.ph += (z.tph - z.ph) * k; } return true; }
   if (z.state === 'stun') { z.x += z.vx * dt; if ((z.t -= dt) <= 0) z.state = 'walk'; return true; } if (z.kind === 'wizard') { wizardAI(z, dt); return true; }
   const T = targets().sort((a, b) => abs(a.x - z.x) - abs(b.x - z.x))[0], dx = T ? T.x - z.x : 1e6, d = abs(dx), prey = reachable().filter(e => e.hp > 0 && abs(e.x - z.x) < 30 + 16 * z.size && abs(e.y - z.y) < 56 * z.size && e.inv <= 0);
   if (z.state === 'wind') { if ((z.t -= dt) <= 0) { z.state = 'walk'; z.rest = .9; prey.forEach(strike); } return true; }
   z.rest = max(0, z.rest - dt); if (prey.length && !z.rest && winding() < (mate ? 3 : 2)) { z.state = 'wind'; z.t = .42; z.face = Math.sign(prey[0].x - z.x) || 1; return true; }
-  const chase = d < (z.boss ? 520 : z.night ? 950 : 310); let dir;
-  if (chase) dir = d > 20 ? Math.sign(dx) : 0; else { if (abs(z.x - z.hx) > 130) z.wander = Math.sign(z.hx - z.x); else if (Math.random() < dt * .3) z.wander *= -1; dir = z.wander; }
-  const v = z.speed * (chase ? 1 : .4); z.x = clamp(z.x + dir * v * dt, AREAS[G.area].safe || 60, min(WORLD - 60, SEA0 - 200)); z.ph += v * dt * .085; if (dir) z.face = dir; return true;
+  const home = z.night && G.area === 'town', chase = d < (z.boss ? 520 : z.night ? 950 : 310), low = AREAS[G.area].safe || 60, edge = home ? min(low, wallX()) : low; let dir;
+  if (home && (!chase || d > 260 && z.x < wallX() + 130) && bangWall(z, dt)) return true;
+  if (chase) dir = d > 20 ? Math.sign(dx) : 0; else if (home) dir = Math.sign(z.hx - z.x); else { if (abs(z.x - z.hx) > 130) z.wander = Math.sign(z.hx - z.x); else if (Math.random() < dt * .3) z.wander *= -1; dir = z.wander; }
+  const v = z.speed * (chase || home ? 1 : .4); z.x = clamp(z.x + dir * v * dt, edge, min(WORLD - 60, SEA0 - 200)); z.ph += v * dt * .085; if (dir) z.face = dir; return true;
 }
 
 /* ---------- update ---------- */
@@ -252,10 +262,10 @@ function update(dt) {
     if (was > 2.7 && Math.random() < dt * 60) burst(HOME + (Math.random() - .5) * 420, -10, 2, GOLD, 260, true, -500); if (G.cine.t <= 0) G.cine = null; return;
   }
   if (G.scene) return updateScene(dt); if (h.eat && (h.eat.t -= dt) <= 0) h.eat = null;
-  h.inv = max(0, h.inv - dt); pet.inv = max(0, pet.inv - dt); h.cd = max(0, h.cd - dt); h.atk = max(0, h.atk - dt * 4.2); pet.atk = max(0, pet.atk - dt * 3); pet.cd -= dt;
+  shieldTick(h, dt); h.inv = max(0, h.inv - dt); pet.inv = max(0, pet.inv - dt); h.cd = max(0, h.cd - dt); h.atk = max(0, h.atk - dt * 4.2); pet.atk = max(0, pet.atk - dt * 3); pet.cd -= dt;
   if (h.down > 0) {
     h.down -= dt; h.vy += GRAV * dt; h.y = min(h.safe[1], h.y + h.vy * dt); if (Math.random() < dt * 40) burst(h.x + (Math.random() - .5) * 50, h.y, 1, MAGIC, 60, true, -420);
-    if (h.down <= 0) { h.down = 0; h.hp = maxHp(); h.inv = 2.5; pet.hp--; flash = .45; G.shake = 8; burst(h.x, h.y - 50, 50, [...MAGIC, ...GOLD], 460); sfx.happy(); for (const z of G.zombies) if (z.state !== 'ko' && abs(z.x - h.x) < 260) { z.state = 'stun'; z.t = .7; z.vx = Math.sign(z.x - h.x || 1) * 330; } toast(pet.hp > 0 ? `Your pet saved you! It has ${pet.hp} ${pet.hp === 1 ? 'heart' : 'hearts'} left.` : 'Your pet used its last heart to save you. Buy a pet treat: press Z.', 5); }
+    if (h.down <= 0) { h.down = 0; h.hp = maxHp(); h.ar = maxShield(); h.inv = 2.5; pet.hp--; flash = .45; G.shake = 8; burst(h.x, h.y - 50, 50, [...MAGIC, ...GOLD], 460); sfx.happy(); for (const z of G.zombies) if (z.state !== 'ko' && abs(z.x - h.x) < 260) { z.state = 'stun'; z.t = .7; z.vx = Math.sign(z.x - h.x || 1) * 330; } toast(pet.hp > 0 ? `Your pet saved you! It has ${pet.hp} ${pet.hp === 1 ? 'heart' : 'hearts'} left.` : 'Your pet used its last heart to save you. Buy a pet treat: press Z.', 5); }
   } else {
     const dir = stick.x ? Math.sign(stick.x) : (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0), v = (stick.x ? RUN * abs(stick.x) : keys.u ? RUN : WALK) * (1 + G.ups.shoes * .1); h.vx += (dir * v - h.vx) * min(1, dt * 13); if (dir) h.face = dir; h.ph += abs(h.vx) * dt * .036;
     if (h.ground && keys.u && dir && Math.random() < dt * 18) burst(h.x - dir * 12, h.y - 2, 1, ['#d8cfe8'], 60, false, -60);
@@ -265,7 +275,7 @@ function update(dt) {
       if (h.ground) { h.vy = -JUMP; keys.jump = 0; h.ground = false; sfx.jump(); burst(h.x, h.y, 5, ['#d8cfe8'], 90, false); }
       else if (!h.twice) { h.vy = -JUMP2; keys.jump = 0; h.twice = true; h.spin = 1; sfx.jump2(); burst(h.x, h.y - 6, 16, GOLD, 170); } // one more jump in the air, until you land
     }
-    moveHero(h, dt); if (keys.p && (touchOn || G.weapon === 'slinger')) attack(); if (h.y > 46) splash(); if (!running()) return;
+    moveHero(h, dt); if (keys.p && (touchOn || WEAPONS[G.weapon].shot)) attack(); if (h.y > 46) splash(); if (!running()) return;
   }
   // The pet and the saved people walk in your footsteps, so they can follow you over the water.
   const T = G.trail, l = T[0]; if (!l || Math.hypot(l.x - h.x, l.y - h.y) > 5) { T.unshift({ x: h.x, y: h.y, f: h.face }); if (T.length > 170) T.pop(); }
@@ -275,9 +285,9 @@ function update(dt) {
   if (!G.inside && pet.hp > 0 && pet.cd <= 0) { const z = G.zombies.filter(z => z.state !== 'ko' && abs(z.x - pet.x) < A.r && abs(z.y - pet.y) < 110).sort((a, b) => abs(a.x - pet.x) - abs(b.x - pet.x))[0];
     if (z) { pet.cd = A.cd / (1 + G.ups.pet * .12); pet.atk = 1; pet.face = Math.sign(z.x - pet.x) || 1; const dmg = A.dmg * (1 + G.ups.pet * .4); if (A.shot) { sfx.shoot(); const a = Math.atan2(z.y - 45 - (pet.y - 46), z.x - pet.x); shoot({ x: pet.x + pet.face * 26, y: pet.y - 46, vx: cos(a) * 560, vy: sin(a) * 560, kind: A.shot, dmg, t: 1.1 }); } else { G.shake = max(G.shake, 4); for (const q of G.zombies) if (q.state !== 'ko' && (q.x - pet.x) * pet.face > -30 && abs(q.x - pet.x) < A.r) hit(q, dmg, pet.face); } } }
   if (!G.inside || net.on) G.zombies = G.zombies.filter(z => updateZombie(z, dt)); if (!running()) return;
-  G.shots = G.shots.filter(s => { s.t -= dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.kind !== 'bone' && s.kind !== 'shoe' && Math.random() < dt * 60) G.bits.push({ x: s.x, y: s.y, vx: 0, vy: 0, r: 3, col: from(MAGIC, Math.random), t: .5, glow: true, grav: 60 }); const z = G.zombies.find(z => z.state !== 'ko' && abs(z.x - s.x) < 24 * z.size && s.y > z.y - 104 * z.size && s.y < z.y + 4); if (z) { burst(s.x, s.y, 12, MAGIC, 240); if (!s.ghost) hit(z, s.dmg, Math.sign(s.vx) || 1); return false; } return s.t > 0; });
+  G.shots = G.shots.filter(s => { s.t -= dt; if (s.kind === 'boom') { s.d ??= Math.sign(s.vx) || 1; const out = s.vx * s.d > 0; s.vx -= s.d * 1500 * dt; if (out && s.vx * s.d <= 0) s.seen = null; } s.x += s.vx * dt; s.y += s.vy * dt; if (!['bone', 'shoe', 'boom', 'bubble'].includes(s.kind) && Math.random() < dt * 60) G.bits.push({ x: s.x, y: s.y, vx: 0, vy: 0, r: 3, col: from(MAGIC, Math.random), t: .5, glow: true, grav: 60 }); const z = G.zombies.find(z => z.state !== 'ko' && !s.seen?.includes(z.id) && abs(z.x - s.x) < 24 * z.size && s.y > z.y - 104 * z.size && s.y < z.y + 4); if (z) { burst(s.x, s.y, 12, MAGIC, 240); if (!s.ghost) hit(z, s.dmg, Math.sign(s.vx) || 1, s.kind === 'bubble'); if (s.kind !== 'boom') return false; (s.seen ||= []).push(z.id); } return s.t > 0; });
   G.drops = G.drops.filter(c => { c.t += dt; if (c.t < .7) { c.vy += 1500 * dt; c.x += c.vx * dt; c.y = min(-8, c.y + c.vy * dt); return true; } const dx = h.x - c.x, dy = h.y - 46 - c.y, d = Math.hypot(dx, dy); if (d < 36) { G.coins += c.val; sfx.coin(); burst(h.x, h.y - 50, 3, GOLD, 120); return false; } const v = min(d / dt, 480 + c.t * 520); c.x += dx / d * v * dt; c.y += dy / d * v * dt; return true; });
-  if (!G.zombies.length && G.step === 'fight' && (!G.inside || net.on)) fightWon(); updateWorld(dt); if (!running()) return; if (G.inside === 'home') updateRoom(dt); G.act = findAct();
+  if (!G.zombies.length && G.step === 'fight' && (!G.inside || net.on)) fightWon(); updateWorld(dt); updateDefence(dt); if (!running()) return; if (G.inside === 'home') updateRoom(dt); G.act = findAct();
   if (!G.inside) for (const p of G.people) if (p.state === 'hiding' && p.area === G.area && abs(p.x - h.x) < 50 && abs(p.y - h.y) < 60) { share({ k: 'save', id: p.id }); rescue(p); if (mode !== 'play') return; }
   if (h.x > SEA0 - 500 && h.x < SEA1) once('sea', 'The water! Jump from pad to pad with J.', 5); if (G.house < 5 && G.coins >= HOUSE_COST[G.house]) once('up' + G.house, 'You can make your house bigger! Press Q.', 6);
 }
@@ -323,7 +333,7 @@ function render(dt) {
   const at = (x, y, f, s, d) => { fg.save(); fg.translate(x, y); fg.scale(f * s, s); d(); fg.restore(); };
   if (room) (G.inside === 'home' ? drawRoom(level, { orb, lamp, at, shadow, L, R }) : drawShopRoom({ orb, lamp, at, shadow, L, R })); else {
   BACK.forEach(prop); drawHomes(spr, vis, lamp);
-  if (AREA === 'town' && vis(HOME, 500)) { const hs = houseSprite(level), grow = cine && G.cine.done ? 1 + sin(clamp((2.7 - G.cine.t) * 2.2) * PI) * .07 : cine ? 1 + sin(time * 40) * .008 : 1; stamp(fg, hs, HOME, 0, 1, 0, grow); hs.lights.forEach(([x, y, r, c]) => lamp(HOME + x, y, r, c)); for (let i = 0; i < 6; i++) { const q = (time * .22 + i / 6) % 1; fg.globalAlpha = .26 * (1 - q); circ(fg, HOME + HOUSES[level - 1].w * .26 + q * 50 + sin(q * 6 + i) * 6, -HOUSES[level - 1].floors * 104 - HOUSES[level - 1].rh * .55 - 50 - q * 130, 8 + q * 24); fill(fg, '#d8d4f0'); } fg.globalAlpha = 1; }
+  if (AREA === 'town' && vis(HOME, 500)) { const hs = houseSprite(level), grow = cine && G.cine.done ? 1 + sin(clamp((2.7 - G.cine.t) * 2.2) * PI) * .07 : cine ? 1 + sin(time * 40) * .008 : 1; const jolt = !show && G.thud > 0 ? sin(time * 70) * 5 * G.thud : 0, works = !show && !making && worksSprite(); stamp(fg, hs, HOME + jolt, 0, 1, 0, grow); if (works) stamp(fg, works, HOME + jolt, 0, 1, 0, grow); const dim = works && G.guard.shutters && phase() !== 'day' ? .4 : 1; hs.lights.forEach(([x, y, r, c]) => lamp(HOME + x, y, r, c, r === 95 ? dim : 1)); for (let i = 0; i < 6; i++) { const q = (time * .22 + i / 6) % 1; fg.globalAlpha = .26 * (1 - q); circ(fg, HOME + HOUSES[level - 1].w * .26 + q * 50 + sin(q * 6 + i) * 6, -HOUSES[level - 1].floors * 104 - HOUSES[level - 1].rh * .55 - 50 - q * 130, 8 + q * 24); fill(fg, '#d8d4f0'); } fg.globalAlpha = 1; }
   MID.forEach(prop); if (!making && !show) drawThings(spr, vis, orb, at); if (AREA === 'town' && vis(MARKET)) { if (show || making || G.step === 'feed' || phase() === 'day') at(MARKET, -34, 1, .96, () => drawPerson(fg, KEEPER, { ...idlePose(time + 3), mood: 'happy', ...(sin(time * .8) > .6 ? { la: [2.4 + sin(time * 9) * .3, 2.8] } : {}) })); spr(propSprite('market'), MARKET); }
   // lighthouse beam
   if (AREA === 'beach' && vis(4500, 1500)) { const a = sin(time * .5); gw.globalAlpha = .34 * (.3 + .7 * night); const g = gw.createLinearGradient(4500, 0, 4500 + a * 1100, 0); g.addColorStop(0, '#fff0b0'); g.addColorStop(1, '#fff0b000'); gw.fillStyle = g; poly(gw, [[4500, -372], [4500 + a * 1100, -470], [4500 + a * 1100, -250], [4500, -360]]); gw.fill(); }
@@ -335,7 +345,7 @@ function render(dt) {
   // characters
   if (!making && !show) for (const p of G.people) if (vis(p.x) && (won || p.state === 'follow' || (p.state === 'hiding' && p.area === AREA))) { const hid = p.state === 'hiding', air = !hid && p.sp > 24 && overSea(p.x) && p.y < -16; if (!hid) shadow(p.x, p.y, 20); at(p.x, p.y, p.face, .94, () => drawPerson(fg, p.look, hid ? scaredPose(time + p.id) : won ? cheerPose(time + p.id) : { ...(air ? jumpPose(0) : p.sp > 24 ? walkPose(p.ph) : idlePose(time + p.id)), mood: 'happy' })); orb(li, p.x, p.y - 50, 130, '#ffd9a0', .4 * night); if (hid && (time + p.id * .7) % 3 < 1.9) bubble(p.x, p.y - 122, 'Help!'); }
   if (!making && !show && !won) drawFolks(vis, at, shadow, orb, night);
-  for (const q of G.zombies) if (!making && !show && vis(q.x)) drawZombie(q, at, shadow, orb, lamp);
+  for (const q of G.zombies) if (!making && !show && vis(q.x)) { drawZombie(q, at, shadow, orb, lamp); if (q.trap > 0 && q.state !== 'ko') at(q.x, q.y - 48 * q.size, 1, q.size, () => drawBubble(fg, 62)); }
   if (show) { for (let i = 0; i < 3; i++) { const x = HOME - 760 + ((time * 34 + i * 560) % 1500), a = level > 3 ? 0 : 1; if (a) at(x, 0, 1, 1, () => drawPerson(fg, zombieLook(i + 3), zombiePose(time * 3 + i, time + i))); if (a) { orb(gw, x + 8, -70, 26, '#fff080', .7 * night); } } }
   const hero = making ? { ...h, x: HX, y: 0, face: 1, atk: 0, vx: 0, ground: true, inv: 0, hp: 5, down: 0 } : h, pet = making ? { ...G.petE, x: HX + 84, y: 0, face: 1, sp: 0, atk: max(0, sin(time * 2.2) - .4) * .8, hp: 3, inv: 0 } : G.petE, kind = making ? petPick : G.pet;
   if (mate && !show && !making && (won || (mateHere() && !mate.inside)) && (won || vis(mate.hero.x))) drawMate(at, shadow, lamp);
@@ -347,7 +357,7 @@ function render(dt) {
     if (!(hero.inv > 0 && !hero.down && floor(time * 14) % 2)) drawHero(hero, making ? look : G.look, at, shadow, won, making);
     lamp(hero.x + hero.face * 10, hero.y - 60, making ? 150 : 230, '#ffe2b8', making ? .3 : .5);
   }
-  for (const s of G.shots) { fg.save(); fg.translate(s.x, s.y); if (s.kind === 'bone' || s.kind === 'shoe') { fg.rotate(time * 16); s.kind === 'bone' ? drawBone(fg, .9) : drawShoe(fg); lamp(s.x, s.y, 60, '#ffe27a', .6); } else { star(fg, 0, 0, 11, time * 9); paint(fg, '#ffe27a', -10, -10, 20, 20, 1.4); lamp(s.x, s.y, 120, '#ffd86a'); } fg.restore(); }
+  for (const s of G.shots) { fg.save(); fg.translate(s.x, s.y); if (s.kind === 'bone' || s.kind === 'shoe') { fg.rotate(time * 16); s.kind === 'bone' ? drawBone(fg, .9) : drawShoe(fg); lamp(s.x, s.y, 60, '#ffe27a', .6); } else if (s.kind === 'boom') { fg.rotate(time * 22); drawBoomerang(fg); lamp(s.x, s.y, 80, '#ffb04a', .6); } else if (s.kind === 'bubble') { drawBubble(fg, 15 + sin(time * 12) * 1.5); lamp(s.x, s.y, 90, '#8fe8ff', .6); } else { star(fg, 0, 0, 11, time * 9); paint(fg, '#ffe27a', -10, -10, 20, 20, 1.4); lamp(s.x, s.y, 120, '#ffd86a'); } fg.restore(); }
   for (const c of G.drops) { oval(fg, c.x, c.y, 9 * abs(cos(c.t * 6)) + 1.5, 9.5); paint(fg, '#ffc93a', c.x - 9, c.y - 9, 18, 18, 1.8); orb(gw, c.x, c.y, 26, '#ffc93a', .5); }
   for (const b of G.bits) { const a = min(1, b.t * 2.4); if (b.glow) { orb(gw, b.x, b.y, b.r * 3, b.col, a * .6); gw.globalAlpha = a * .8; circ(gw, b.x, b.y, b.r * .55); fill(gw, b.col); } else { fg.globalAlpha = a * .8; circ(fg, b.x, b.y, b.r); fill(fg, b.col); } } fg.globalAlpha = 1;
   FRONT.forEach(prop);
@@ -359,6 +369,7 @@ function render(dt) {
 
   }
   // words and speech stay crisp above the lighting
+  if (!show && !making && !won && !room && !cine && AREA === 'town') drawStrength();
   if (!show && !making) { ui.textAlign = 'center'; ui.lineJoin = 'round'; for (const w of G.words) { ui.globalAlpha = min(1, w.t * 2); const s = 1 + max(0, w.t - 1.05) * 4; ui.save(); ui.translate(w.x, w.y); ui.scale(s, s); ui.rotate(-.06); ui.font = '900 30px "Arial Rounded MT Bold", system-ui, sans-serif'; ui.strokeStyle = '#2a1650'; ui.lineWidth = 8; ui.strokeText(w.text, 0, 0); ui.fillStyle = w.col; ui.fillText(w.text, 0, 0); ui.restore(); } ui.globalAlpha = 1; if (G.say) bubble(G.scene && G.say.x || h.x, h.y - (G.scene ? 200 : 130), G.say.text, true); }
   if (!post) return;
   const cx = cam.x * z / H, wx = x => ((x - cam.x) * z + W / 2) / W, sunY = .3 + .52 * clamp((dawn - .3) / .65);
@@ -366,13 +377,13 @@ function render(dt) {
 }
 var KEEPER = { ...makeLook(31, true), hair: 'buns', hat: 'glasses', top: '#58c96f', dress: true };
 function drawHero(e, L, at, shadow, won, making) {
-  shadow(e.x, e.y, 21); const w = making ? 'fist' : e.weapon || G.weapon, a = e.atk;
+  shadow(e.x, e.y, 21); const w = making ? 'fist' : e.weapon || G.weapon, a = e.atk, gun = !!WEAPONS[w].shot; L = making ? L : dressed(L, e.armour || G.armour);
   let p = e.down > 0 ? { ...KO_POSES[2], mood: 'dizzy' } : won ? cheerPose(time) : !e.ground ? jumpPose(e.vy) : abs(e.vx) > 30 ? walkPose(e.ph * 1.7, abs(e.vx) > 360 ? 1.2 : 1) : making && time % 6 < 1.5 ? cheerPose(time) : idlePose(time); p.blink = time % 3.7 < .13;
   const armed = w !== 'fist' && !won && !e.down;
-  if (armed) p.ra = w === 'slinger' ? [1.35, 1.6] : [.8, 1.9];
-  if (a > 0 && !e.down) { const k = 1 - a; if (w === 'fist') { p.ra = [1.5, 1.55]; p.reach = 11.5 + sin(k * PI) * 13; p.tilt = .14; } else if (w === 'slinger') p.ra = [1.5 + a * .5, 1.6 + a * .6]; else { const s = 3 - k * 2.6; p.ra = [s, s - .2]; p.tilt = .16; } }
-  at(e.x, e.y, e.face, 1, () => { if (e.spin > 0 && !e.ground && !e.down) { fg.translate(0, -48); fg.rotate((1 - e.spin) * TAU); fg.translate(0, 48); } drawPerson(fg, L, p, armed ? c => { c.rotate(w === 'slinger' ? 0 : a > 0 ? -(1 - a) * -1.9 - 1.3 : w === 'hammer' ? -.5 : -.7); drawWeapon(c, w); } : null); });
-  if (a > .15 && w !== 'slinger') { const k = 1 - a, r = w === 'fist' ? 40 : WEAPONS[w].reach * .74; gw.save(); gw.translate(e.x + e.face * (w === 'fist' ? 34 : 12), e.y - 48); gw.scale(e.face, 1); gw.globalAlpha = a * .85; gw.lineCap = 'round'; for (const [lw, c] of [[17, w === 'hammer' ? '#ff6fae66' : '#8fd0ff55'], [6, '#ffffffcc']]) { gw.strokeStyle = c; gw.lineWidth = lw * a; gw.beginPath(); gw.arc(0, 0, r, -1.7 + k * 1.2, -.7 + k * 2.1); gw.stroke(); } gw.restore(); }
+  if (armed) p.ra = gun ? [1.35, 1.6] : [.8, 1.9];
+  if (a > 0 && !e.down) { const k = 1 - a; if (w === 'fist') { p.ra = [1.5, 1.55]; p.reach = 11.5 + sin(k * PI) * 13; p.tilt = .14; } else if (gun) p.ra = [1.5 + a * .5, 1.6 + a * .6]; else { const s = 3 - k * 2.6; p.ra = [s, s - .2]; p.tilt = .16; } }
+  at(e.x, e.y, e.face, 1, () => { if (e.spin > 0 && !e.ground && !e.down) { fg.translate(0, -48); fg.rotate((1 - e.spin) * TAU); fg.translate(0, 48); } drawPerson(fg, L, p, armed ? c => { c.rotate(gun ? 0 : a > 0 ? -(1 - a) * -1.9 - 1.3 : w === 'hammer' ? -.5 : -.7); drawWeapon(c, w); } : null); });
+  if (a > .15 && !gun) { const k = 1 - a, r = w === 'fist' ? 40 : WEAPONS[w].reach * .74; gw.save(); gw.translate(e.x + e.face * (w === 'fist' ? 34 : 12), e.y - 48); gw.scale(e.face, 1); gw.globalAlpha = a * .85; gw.lineCap = 'round'; for (const [lw, c] of [[17, w === 'hammer' ? '#ff6fae66' : '#8fd0ff55'], [6, '#ffffffcc']]) { gw.strokeStyle = c; gw.lineWidth = lw * a; gw.beginPath(); gw.arc(0, 0, r, -1.7 + k * 1.2, -.7 + k * 2.1); gw.stroke(); } gw.restore(); }
 }
 function drawZombie(z, at, shadow, orb, lamp) {
   const s = z.size;
@@ -393,6 +404,7 @@ function bubble(x, y, text, big) {
 /* ---------- HUD ---------- */
 const HEART = on => `<svg viewBox="0 0 24 22" class="${on ? '' : 'off'}"><path d="M12 21C5 15 1 11 1 6.500A5.500 5.500 0 0 1 12 4a5.500 5.500 0 0 1 11 2.500C23 11 19 15 12 21Z"/><path class="g" d="M5 6.500a2.600 2.600 0 0 1 2.600-2.600"/></svg>`;
 const setHtml = (id, v) => { if (hudCache[id] !== v) { hudCache[id] = v; $(id).innerHTML = v; } };
+const SHIELD = on => `<svg viewBox="0 0 24 22" class="shield ${on ? '' : 'off'}"><path d="M12 1 22 4C22 12 19 18 12 21 5 18 2 12 2 4Z"/><path class="g" d="M6 6.500c0 3 .6 5 1.600 7"/></svg>`;
 const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), row = (n, m) => Array.from({ length: m }, (_, i) => HEART(i < n)).join('');
 // Where the arrow at the edge of the screen points.
 function goalSpot() {
@@ -405,10 +417,10 @@ function goalSpot() {
   if (T && T.area !== G.area) T = { ...nearest(AREAS[G.area].signs.map(x => ({ x }))), name: AREAS[T.area].name }; return T && Number.isFinite(T.x) ? T : null;
 }
 function hud() {
-  const n = left(), h = G.hero; setHtml('hHero', `<b>${esc(G.name)}</b>${row(h.hp, maxHp())}`); setHtml('hPet', `<b>${PETS[G.pet].name}</b>${row(G.petE.hp, PET_LIVES)}`); $('hMate').hidden = !net.code && !net.on; if (net.on) setHtml('hMate', `<b>${esc(mate.name)}</b>${row(mate.hero.hp, mate.hero.max)}`); else if (net.code) setHtml('hMate', `Room code: <b>${net.code}</b>`); setHtml('coins', `<i></i>${Math.round(G.coins)}`);
+  const n = left(), h = G.hero; setHtml('hHero', `<b>${esc(G.name)}</b>${row(h.hp, maxHp())}${Array.from({ length: maxShield() }, (_, i) => SHIELD(i < h.ar)).join('')}`); setHtml('hPet', `<b>${PETS[G.pet].name}</b>${row(G.petE.hp, PET_LIVES)}`); $('hMate').hidden = !net.code && !net.on; if (net.on) setHtml('hMate', `<b>${esc(mate.name)}</b>${row(mate.hero.hp, mate.hero.max)}`); else if (net.code) setHtml('hMate', `Room code: <b>${net.code}</b>`); setHtml('coins', `<i></i>${Math.round(G.coins)}`);
   const fed = fedCount(), goal = G.run ? [G.run.to ? `To ${AREAS[G.run.to].name}` : 'Run home!', (G.run.leg + clamp(G.run.s / ROUTE[G.run.leg].len)) / LEGS.length] : { feed: [`Fed: <b>${fed} of ${eaters()}</b>`, fed / eaters()], bed: ['Time for a sleepover!', 1], look: ['Look out of the window', 0], fight: [`Zombies and monsters left: <b>${n}</b>`, 1 - n / FOES2.length] }[G.step] || questText(G.track);
   setHtml('clock', `<i></i><span>${clockText()}</span>`); $('clock').className = `plate small clock ${phase()}`; setHtml('hFood', `<b>Tummy</b><i><u style="width:${Math.round(G.food / 4) * 4}%"></u></i>`); $('hFood').classList.toggle('low', G.food < 30);
-  setHtml('goal', goal[0]); $('bar').style.width = `${goal[1] * 100}%`; setHtml('hand', `In your hand: <b>${WEAPONS[G.weapon].name}</b>`); setHtml('btnPunch', { fist: 'Punch', knife: 'Knife', slinger: 'Shoot', hammer: 'Smash' }[G.weapon]);
+  setHtml('goal', goal[0]); $('bar').style.width = `${goal[1] * 100}%`; setHtml('hand', `In your hand: <b>${WEAPONS[G.weapon].name}</b>`); setHtml('btnPunch', { fist: 'Punch', knife: 'Knife', pan: 'Bong', slinger: 'Shoot', sword: 'Sword', bubbles: 'Bubble', hammer: 'Smash', boomerang: 'Throw', wand: 'Magic' }[G.weapon]);
   const act = mode === 'play' && G.act; $('doIt').hidden = !act; if (act) setHtml('doIt', `${esc(act.label)}<kbd> (E)</kbd>`);
   const T = goalSpot(), sx = T ? ((T.x - cam.x) * cam.z + W / 2) / W : .5, off = T && (sx < .03 || sx > .97) && mode === 'play' && !G.cine && !G.scene; $('arrow').hidden = !off;
   if (off) { $('arrow').className = sx < .5 ? 'l' : 'r'; setHtml('arrow', T.name); }

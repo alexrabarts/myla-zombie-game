@@ -68,7 +68,7 @@ function startRun(quick, to = null) {
 function endRun() { G.run = null; r0 = []; for (const cv of uploaded.splice(0)) { post.forget(cv.tx); cv.tx = null; } }
 function finishRun() {
   const to = G.run.to; endRun(); if (to) { enterArea(to); cam.x = G.hero.x; toast(`Welcome to ${AREAS[to].name}!`, 4); return; }
-  G.lap = 0; G.step = 'peace'; if (G.clock > DAY_T) { G.day++; G.clock = 24; G.got = {}; } enterArea('town', HOME); win(); G.zombies = [Object.assign(makeZombie({ x: HOME + 500, kind: 'beast' }, 0), { state: 'ko', t: 3, face: -1 })]; } // the giant fell over your party
+  G.lap = 0; G.step = 'peace'; if (G.clock > DAY_T) { nightOver(); G.day++; G.clock = 24; G.got = {}; } enterArea('town', HOME); win(); G.zombies = [Object.assign(makeZombie({ x: HOME + 500, kind: 'beast' }, 0), { state: 'ko', t: 3, face: -1 })]; } // the giant fell over your party
 
 /* ---------- controls ---------- */
 function runSteer(d) {
@@ -79,7 +79,7 @@ function runSteer(d) {
 const cornerIn = r => ROUTE[r.leg].len - r.s, cornerWindow = r => max(820, r.v * 1.1);
 function runSlide() { const r = G.run; if (r.t < SWING || G.hero.down > 0) return; r.slide = SLIDE; r.vy = min(r.vy, r.ground ? 0 : -1100); beep(500, 180, .2, 'sine', .05); }
 function runPunch() {
-  const r = G.run, h = G.hero, w = WEAPONS[G.weapon]; if (r.t < SWING || h.cd > 0 || h.down > 0) return; h.cd = w.cd; h.atk = 1; const reach = G.weapon === 'slinger' ? 1500 : 250 + w.reach * 2;
+  const r = G.run, h = G.hero, w = WEAPONS[G.weapon]; if (r.t < SWING || h.cd > 0 || h.down > 0) return; h.cd = w.cd; h.atk = 1; const reach = w.shot ? 1500 : 250 + w.reach * 2;
   if (w.reach) sfx.swing(); else { sfx.shoot(); r.bits.push({ star: 1, leg: r.leg, s: r.s + 60, lat: r.lat, y: 60, vs: r.v + 1700, vl: 0, vy: 0, r: 20, col: '#ffe27a', t: .7 }); }
   for (const o of ROUTE[r.leg].things) if (o.k === 'zom' && !r.gone.has(o.id)) { const d = foeS(r, o) - r.s; if (d > -40 && d < reach && abs(o.lat - r.lat) < (G.weapon === 'hammer' ? 400 : 96)) knockRun(o); }
 }
@@ -92,7 +92,7 @@ function spray(s, lat, y, n, cols, pow = 260, up = 1) { const r = G.run; for (le
 
 /* ---------- running ---------- */
 function runHurt(text) {
-  const r = G.run, h = G.hero, pet = G.petE; if (h.inv > 0 || h.down > 0) return; if (r.to) { h.hp = h.hp + 1; G.coins = max(0, G.coins - 1); } h.hp--; h.inv = 1.7; r.slow = 1; r.near = r.to ? 0 : 1; G.shake = 13; sfx.hurt(); beep(110, 45, .6, 'sawtooth', .08, .15); spray(r.s + 30, r.lat, 60, 16, ['#ff5f7a', '#ffb0c0', '#ffe27a'], 360); r.words.push({ leg: r.leg, s: r.s + 260, lat: r.lat, y: 150, text, t: 1, col: '#ff9ec0' });
+  const r = G.run, h = G.hero, pet = G.petE; if (h.inv > 0 || h.down > 0) return; if (r.to) { h.hp = h.hp + 1; G.coins = max(0, G.coins - 1); } else if (shieldTakes(h)) h.hp++; h.hp--; h.inv = 1.7; r.slow = 1; r.near = r.to ? 0 : 1; G.shake = 13; sfx.hurt(); beep(110, 45, .6, 'sawtooth', .08, .15); spray(r.s + 30, r.lat, 60, 16, ['#ff5f7a', '#ffb0c0', '#ffe27a'], 360); r.words.push({ leg: r.leg, s: r.s + 260, lat: r.lat, y: 150, text, t: 1, col: '#ff9ec0' });
   if (h.hp > 0) return; if (pet.hp > 0) { h.down = 1.8; sfx.revive(); toast(`Your ${PETS[G.pet].name.toLowerCase()} is bringing you back!`, 3); } else die();
 }
 function updateRun(dt) {
@@ -109,7 +109,7 @@ function updateRun(dt) {
   if (r.ground) r.twice = false;
   if (keys.jump > 0 && h.down <= 0 && r.t > SWING) { keys.jump -= dt; const go = r.ground ? JUMP : r.twice ? 0 : JUMP2; if (go) { r.twice = !r.ground; r.vy = go; r.slide = 0; keys.jump = 0; if (r.ground) sfx.jump(); else { r.spin = 1; sfx.jump2(); spray(r.s, r.lat, r.y, 14, GOLD, 220); } r.ground = false; } }
   if (!r.ground || r.y > 0) { r.vy -= GRAV * dt; r.y += r.vy * dt; r.ground = false; if (r.y <= 0) { r.y = r.vy = 0; r.ground = true; spray(r.s, r.lat, 4, 5, ['#d8cfe8'], 120, .6); } }
-  if (keys.p && (touchOn || G.weapon === 'slinger')) runPunch();
+  if (keys.p && (touchOn || WEAPONS[G.weapon].shot)) runPunch();
   // things on the road
   const tall = r.slide > 0 ? 44 : 90;
   for (const o of leg.things) {
@@ -189,11 +189,11 @@ function renderRun(dt) {
   }
   // you, your pet, your friend and the giant
   const at = on(leg), me = at(r.s, r.lat), rel = PI / 2 * (1 - e), sideOn = sin(rel) > cos(rel), thin = max(sin(rel), cos(rel)), still = r.t < 1.45, how = h.down > 0 ? 'slide' : r.slide > 0 && r.ground ? 'slide' : r.ground ? '' : 'air', armed = G.weapon !== 'fist' ? c => drawWeapon(c, G.weapon) : null;
-  const heroPic = paintLive('hero', c => (sideOn ? drawPerson(c, G.look, still ? (r.t > .5 ? { ...scaredPose(time), la: [2, 3.4] } : idlePose(time)) : walkPose(r.ph, 1.2), null) : drawBack(c, G.look, r.ph, how, h.atk, armed)));
+  const heroPic = paintLive('hero', c => (sideOn ? drawPerson(c, dressed(G.look, G.armour), still ? (r.t > .5 ? { ...scaredPose(time), la: [2, 3.4] } : idlePose(time)) : walkPose(r.ph, 1.2), null) : drawBack(c, dressed(G.look, G.armour), r.ph, how, h.atk, armed)));
   if (!(h.inv > 0 && !h.down && floor(time * 14) % 2)) card(heroPic, [me[0], r.y, me[2]], 1.06, { thin, how: 'live', rot: r.spin > 0 && !r.ground ? (1 - r.spin) * TAU : clamp((r.lane * LANE - r.lat) * -.0016, -.2, .2), mid: 52 }); shade(me, 52, clamp(1 - r.y / 420, .3));
   if (h.down > 0) for (let i = 0; i < 4; i++) glowAt([me[0], 60 + i * 130, me[2]], 130, '#ffe27a', .5);
   const petAt = at(r.s - mix(120, -14), r.petLat * e), hop = max(0, r.y - 20) * .8; if (pet.hp > 0) { card(paintLive('pet', c => { c.scale(1, 1); sideOn ? drawPet(c, G.pet, r.ph * 1.6, !still, '', 0, time) : drawPetBack(c, G.pet, r.ph * 1.25, time, r.petAtk); }), [petAt[0], hop, petAt[2]], .92, { thin, how: 'live' }); shade(petAt, 46, .9); }
-  const m = mate?.run; if (net.on && m && m.to === r.to && ROUTE[m.leg] && abs(m.leg - r.leg) < 2 && m.leg >= r.first) { const g = ROUTE[m.leg], p = on(g)(m.s, m.lat); card(paintLive('mate', c => drawBack(c, mate.look, m.s * .0135, m.slide ? 'slide' : m.y > 4 ? 'air' : '')), [p[0], m.y, p[2]], 1.06, { how: 'live' }); shade(p, 52); }
+  const m = mate?.run; if (net.on && m && m.to === r.to && ROUTE[m.leg] && abs(m.leg - r.leg) < 2 && m.leg >= r.first) { const g = ROUTE[m.leg], p = on(g)(m.s, m.lat); card(paintLive('mate', c => drawBack(c, dressed(mate.look, mate.hero.armour), m.s * .0135, m.slide ? 'slide' : m.y > 4 ? 'air' : '')), [p[0], m.y, p[2]], 1.06, { how: 'live' }); shade(p, 52); }
   if (r.t < 3.4 && !r.to) { const drop = clamp(r.t / .45), s = r.s - 470 - max(0, r.t - 1.6) * 330, p = at(s, 0), step = still ? 0 : r.t * 9; card(paintLive('giant', c => drawMonster(c, 'beast', GIANT, step, time, r.t > .9 && r.t < 1.9 ? 'wind' : ''), 4), [p[0], (1 - drop * drop) * 900, p[2]], 4.1, { how: 'live' }); shade(p, 230 * drop); lamp([p[0], 330, p[2]], 240, '#ff8ad0', .9); }
   for (const b of r.bits) { const p = on(ROUTE[b.leg])(b.s, b.lat); p[1] = b.y; if (b.foe) card(crowdSprite(b.foe.look, 1), p, 1.12, { rot: b.t * 13, mid: 48, flip: b.foe.flip }); else { glowAt(p, b.r * (b.star ? 4 : 2.4), b.col, min(1, b.t * 2.4)); glowAt(p, b.r, '#ffffff', min(1, b.t * 2) * .7); } }
   for (let i = 0; i < 34; i++) { const q = rng(i + 1), s = floor(r.s / 1800) * 1800 + ((q() * 1800 - r.s % 1800 + 1800) % 1800) + r.s % 1800, p = at(s + 100, (q() - .5) * 1500 + sin(time * .7 + i) * 50); p[1] = 30 + q() * 260 + sin(time * .9 + i * 2) * 24; glowAt(p, day > .5 ? 12 : 19, day > .5 ? '#ffe2a0' : i % 3 ? '#d8ff8a' : '#8affea', (.35 + .65 * abs(sin(time * (.8 + q()) + i))) * .8); }

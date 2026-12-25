@@ -148,6 +148,7 @@ function drawPerson(c, L, p, held) {
   paint(c, L.top, -14, -53, 28, 32);
   if (z) { for (const x of [-9, -2, 5]) { poly(c, [[x, -21], [x + 3.5, -30], [x + 7, -21]]); fill(c, sh(L.skin, -.2)); } line(c, sh(L.top, -.6), 1.6, [[3, -46], [9, -36]]); rr(c, -9, -42, 8, 8, 1); paint(c, sh(L.top, .3), -9, -42, 8, 8, 1.2); }
   else { if (!L.dress) { line(c, sh(L.top, .5), 2, [[-10, -28], [0, -26, 10, -28]]); star(c, 2, -37, 6, 0); fill(c, sh(L.top, .6)); } else { line(c, sh(L.top, .55), 2, [[-17 + sw, -20], [0 + sw, -15, 17 + sw, -20]]); line(c, sh(L.top, -.4), 2.4, [[-9, -40], [0, -37, 9, -40]]); } line(c, '#fff4e0', 3, [[-6, -50], [1, -46, 8, -50]]); }
+  if (L.armour) drawArmour(c, L.armour);
   c.save(); c.translate(0, -52); c.rotate(p.tilt || 0); c.translate(0, 52);
   if (L.animal) animalHead(c, L, p.mood || 'ok', p.blink); else { hairBack(c, L, sw); if (L.elf) elfEar(c, L);
   if (!L.elf) for (const x of z ? [-21] : [-20]) { circ(c, x, -66, 5); paint(c, L.skin, x - 5, -71, 10, 10, 1.8); }
@@ -156,7 +157,7 @@ function drawPerson(c, L, p, held) {
   if (z) for (const [x, y, r] of [[-15, -62, 3.4], [18, -85, 2.6], [-10, -90, 2.2]]) { circ(c, x, y, r); fill(c, sh(L.skin, -.25)); }
   face(c, L, p.mood || 'ok', p.blink);
   if (L.hair !== 'none') { if (z) c.globalAlpha *= .98; hairFront(c, L, sw); } if (L.beard) beard(c, L.beard); }
-  if (L.hat) { drawHat(c, L.hat); drawFolkHat(c, L.hat); } if (L.king) { drawHat(c, 'crown'); }
+  if (L.armour && L.armour !== 'padded') drawHelmet(c, L.armour); else if (L.hat) { drawHat(c, L.hat); drawFolkHat(c, L.hat); } if (L.king) { drawHat(c, 'crown'); }
   c.restore();
   if (held) { c.save(); c.translate(6 + sin(p.ra[0]) * 11.5 + sin(p.ra[1]) * 11.5, -47 + cos(p.ra[0]) * 11.5 + cos(p.ra[1]) * 11.5); held(c); c.restore(); }
   limb(c, 6, -47, p.ra, p.reach || 11.5, 7, L.top, L.skin); c.restore();
@@ -175,7 +176,14 @@ function drawWeapon(c, k) {
   if (k === 'knife') { c.rotate(.25); soft(c, [[4, -3], [30, -5], [40, 3], [26, 6], [4, 5]]); paint(c, '#dfe9ff', 4, -5, 36, 11, 1.8); line(c, '#fff', 1.6, [[8, -1], [30, -1]]); rr(c, -9, -4, 14, 9, 3); paint(c, '#a5552f', -9, -4, 14, 9); rr(c, 3, -7, 4, 15, 2); paint(c, '#ffc93a', 3, -7, 4, 15, 1.4); }
   if (k === 'slinger') { rr(c, -4, -9, 28, 14, 6); paint(c, '#7a5cff', -4, -9, 28, 14); rr(c, 20, -11, 9, 18, 4); paint(c, '#ffc93a', 20, -11, 9, 18); star(c, 9, -2, 6); fill(c, '#fff3a0'); }
   if (k === 'hammer') { c.rotate(.35); rr(c, -3, -44, 7, 52, 3); paint(c, '#a5552f', -3, -44, 7, 52); rr(c, -20, -66, 42, 27, 8); paint(c, '#ff6fae', -20, -66, 42, 27); for (const [i, q] of ['#ffd04a', '#58c96f', '#4d8dff'].entries()) { c.fillStyle = q; c.fillRect(-11 + i * 9, -65, 6, 25); } }
+  if (k === 'pan') { rr(c, -9, -4, 32, 8, 4); paint(c, '#a5552f', -9, -4, 32, 8, 1.8); circ(c, 38, 0, 18); paint(c, '#5b6480', 20, -18, 36, 36, 2.4); circ(c, 38, 0, 12); fill(c, '#3e4560'); shine(c, 38, 0, 15, PI * 1.1, PI * 1.5, 2.6); }
+  if (k === 'sword') { poly(c, [[6, -5], [54, -4], [66, 1], [54, 6], [6, 6]]); paint(c, '#d4e4ff', 6, -5, 60, 11, 2); line(c, '#fff', 1.8, [[12, 0], [54, 0]]); rr(c, -12, -4, 16, 9, 4); paint(c, '#5a3fb8', -12, -4, 16, 9, 1.6); rr(c, 3, -13, 6, 27, 3); paint(c, '#ffc93a', 3, -13, 6, 27, 1.8); circ(c, -13, .5, 4.5); paint(c, '#ff5f8f', -18, -4, 9, 9, 1.4); }
+  if (k === 'bubbles') { rr(c, -4, 2, 9, 14, 3); paint(c, '#ff9a4a', -4, 2, 9, 14, 1.8); rr(c, -7, -11, 32, 16, 7); paint(c, '#2cbcb4', -7, -11, 32, 16); rr(c, 1, -23, 14, 13, 5); paint(c, '#9fe8ff', 1, -23, 14, 13, 1.8); c.strokeStyle = '#ff84c4'; c.lineWidth = 4; oval(c, 31, -3, 5, 10); c.stroke(); }
+  if (k === 'boomerang') drawBoomerang(c, 14, -4);
+  if (k === 'wand') { line(c, '#3a2170', 8, [[-8, 2], [34, -2]]); line(c, '#8f6bff', 5, [[-8, 2], [34, -2]]); for (const [i, q] of ['#ff5f6d', '#ffd04a', '#58c96f'].entries()) line(c, q, 5, [[4 + i * 8, 1 - i], [8 + i * 8, .4 - i]]); star(c, 42, -3, 14); paint(c, '#ffe27a', 28, -17, 28, 28, 1.8); }
 }
+function drawBoomerang(c, x = 0, y = 0) { soft(c, [[x - 20, y + 12], [x - 14, y - 8], [x, y - 18], [x + 14, y - 8], [x + 20, y + 12], [x + 11, y + 12], [x, y - 3], [x - 11, y + 12]]); paint(c, '#ff9a4a', x - 20, y - 18, 40, 30, 2.2); for (const k of [-1, 1]) line(c, '#fff3a0', 3, [[x + k * 13, y + 1], [x + k * 17, y - 2]]); }
+function drawBubble(c, r) { circ(c, 0, 0, r); c.fillStyle = 'rgba(150,230,255,.34)'; c.fill(); c.strokeStyle = '#d8f8ff'; c.lineWidth = max(1.6, r * .06); c.stroke(); shine(c, 0, 0, r * .74, PI * 1.1, PI * 1.45, max(2, r * .1)); }
 
 /* ---------- pets: each one brings its own weapon ---------- */
 const PETS = {

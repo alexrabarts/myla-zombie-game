@@ -19,6 +19,7 @@ function drawBack(c, L, ph, how = '', atk = 0, held = null) {
   arm(s > 0 ? 1 : -1); // the arm in front of the body goes first
   if (L.dress) soft(c, [[-9, -53], [9, -53], [13, -40], [22 + sw, -18], [8 + sw, -14], [-8 + sw, -14], [-22 + sw, -18], [-13, -40]]); else soft(c, [[-11, -54], [11, -54], [15, -42], [13, -21], [-13, -21], [-15, -42]]);
   paint(c, L.top, -15, -53, 30, 34); if (L.dress) { line(c, sh(L.top, -.4), 2.4, [[-11, -38], [0, -36, 11, -38]]); ribbon(c, 0, -37, .62, sh(L.top, .45)); } else line(c, sh(L.top, .5), 2, [[-11, -27], [0, -25, 11, -27]]);
+  if (L.armour) drawArmour(c, L.armour, true);
   arm(s > 0 ? -1 : 1);
   c.save(); c.translate(0, -52); c.rotate(sin(ph) * .05); c.translate(0, 52);
   for (const k of [-1, 1]) { circ(c, k * 24, -68, 5); paint(c, L.skin, k * 24 - 5, -73, 10, 10, 1.8); }
@@ -35,7 +36,8 @@ function drawBack(c, L, ph, how = '', atk = 0, held = null) {
     for (const x of [-14, -5, 5, 14]) line(c, sh(h, x < 0 ? .24 : -.3), 2, [[x * .5, -93], [x * 1.2, -78, x + sw * .8, low - 7]]); shine(c, 0, -73, 20.5, PI * 1.16, PI * 1.5, 3.4);
     if (L.hair === 'ponytail') { soft(c, [[-7, -88], [7, -88], [13 + sw, -64], [7 + sw * 3.5, -38], [-5 + sw * 3.5, -38], [-12 + sw, -64]]); P(-12, -88, 24, 50); line(c, sh(h, .3), 2, [[-3, -80], [-5 + sw, -62, sw * 3, -46]]); rr(c, -8, -90, 16, 7, 3.5); paint(c, '#ff84c4', -8, -90, 16, 7); }
   }
-  if (L.hat === 'cap') { c.beginPath(); c.arc(0, -80, 25, PI, 0); c.closePath(); paint(c, '#ff5f6d', -25, -105, 50, 25); c.beginPath(); c.arc(0, -80, 8, PI, 0); c.closePath(); fill(c, h); circ(c, 0, -105, 2.8); paint(c, '#fff0d0', -3, -108, 6, 6); }
+  if (L.armour && L.armour !== 'padded') drawHelmet(c, L.armour);
+  else if (L.hat === 'cap') { c.beginPath(); c.arc(0, -80, 25, PI, 0); c.closePath(); paint(c, '#ff5f6d', -25, -105, 50, 25); c.beginPath(); c.arc(0, -80, 8, PI, 0); c.closePath(); fill(c, h); circ(c, 0, -105, 2.8); paint(c, '#fff0d0', -3, -108, 6, 6); }
   else if (L.hat === 'beanie') { c.save(); c.translate(0, -80); c.scale(1.2, 1.1); c.translate(0, 80); drawHat(c, 'beanie'); c.restore(); } else if (L.hat === 'bow') ribbon(c, 0, -97, 1.15, '#ff5fa8'); else if (L.hat === 'crown') drawHat(c, 'crown');
   c.restore(); c.restore();
 }
