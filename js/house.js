@@ -79,7 +79,8 @@ function checkFed() {
 
 /* ---------- going in and out ---------- */
 function moveTo(x) { const h = G.hero, p = G.petE; h.x = x; h.y = h.vx = h.vy = 0; h.ground = true; h.safe = [x, 0]; p.x = x - 40; p.y = 0; G.trail = []; G.shots = []; for (const d of G.drops) G.coins += d.val; G.drops = []; G.bits = []; G.words = []; cam.x = x; flash = .35; beep(180, 90, .18, 'sine', .08); }
-function goIn(x = DOOR + 50) { G.inside = true; moveTo(x); G.hero.face = 1; for (const p of G.people) { p.rx = p.x = spot(p.id); p.y = 0; p.sp = 0; p.face = p.id % 2 ? 1 : -1; } if (G.step === 'feed') once('hungry', canTake(3) ? 'Give everyone something to eat and drink. Then eat too!' : 'Everyone is hungry! Buy food and drinks at the market outside.', 7); }
+// Only the people you saved are in the house. The others stay where they hide.
+function goIn(x = DOOR + 50) { G.inside = true; moveTo(x); G.hero.face = 1; for (const p of saved()) { p.rx = p.x = spot(p.id); p.y = 0; p.sp = 0; p.face = p.id % 2 ? 1 : -1; } if (G.step === 'feed') once('hungry', canTake(3) ? 'Give everyone something to eat and drink. Then eat too!' : 'Everyone is hungry! Buy food and drinks at the market outside.', 7); }
 function goOut() { G.inside = false; moveTo(HOME); G.hero.inv = 1.5; for (const p of G.people) if (p.state === 'follow' && !p.by) { p.x = HOME; p.y = 0; } }
 // What the E key (or the big button) does here and now.
 function findAct() {
@@ -116,7 +117,7 @@ function updateScene(dt) {
   }
 }
 function updateRoom(dt) {
-  for (const p of G.people) { if (p.eat && (p.eat.t -= dt) <= 0) p.eat = null; if (G.step === 'fight') { p.x = windowSpot(p.id); p.face = p.x < WINDOWS[p.id % 3] ? 1 : -1; } else if (asleep()) { p.sp = 0; p.x = spot(p.id); } else walkTo(p, spot(p.id) + sin(time * .5 + p.id * 2.1) * 16, 60, dt); }
+  for (const p of saved()) { if (p.eat && (p.eat.t -= dt) <= 0) p.eat = null; if (G.step === 'fight') { p.x = windowSpot(p.id); p.face = p.x < WINDOWS[p.id % 3] ? 1 : -1; } else if (asleep()) { p.sp = 0; p.x = spot(p.id); } else walkTo(p, spot(p.id) + sin(time * .5 + p.id * 2.1) * 16, 60, dt); }
   if (G.step === 'feed' && abs(G.hero.x - BED) < 90) once('notyet', 'You can have a sleepover when everyone has had food and a drink.', 5);
 }
 

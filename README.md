@@ -31,6 +31,7 @@ On a tablet: slide the left thumb to walk (further to run), tap or hold Punch to
 - `js/net.js`: playing with a friend. `js/vendor/peerjs.min.js` loads only when somebody uses it.
 - `js/game.js`: rules, input and interface. The tuning numbers are at the top.
 - `test/playthrough.js`: a bot that plays both chapters with every pet.
+- `test/house-door.js`: going in and out of the house leaves the hiding people alone.
 - `test/together*.js`: two copies of the game in one page, joined by a real room code.
 
 The game saves by itself every few seconds and when you leave it. Up to 6 games, the sound setting and the last character live in the browser's `localStorage`, so they stay on one device and one browser.
