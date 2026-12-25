@@ -29,7 +29,7 @@ let look = { ...makeLook(6, true), hat: 'none' }, heroName = '', petPick = 'bunn
 let G; G = newGame();
 function newGame(s = {}) {
   const g = { id: `${Date.now()}-${floor(Math.random() * 1e6)}`, coins: 0, house: 1, ups: { power: 0, hearts: 0, shoes: 0, pet: 0 }, own: ['fist'], weapon: 'fist', beaten: [], saved: [], pet: petPick, name: heroName || 'You', look: { ...look }, told: {}, chapter: 1, step: '', bag: {}, fed: {}, ate: 0, lap: 0, day: 1, clock: 24, got: {}, stock: {}, jobs: makeJobs(1), q: {}, broken: ['h1'], track: 'm1', area: 'town', food: 80, ...s };
-  if (g.saved.length === 10 && !g.step) g.step = 'feed';
+  if (g.name === 'You' && heroName) g.name = heroName; if (g.saved.length === 10 && !g.step) g.step = 'feed';
   g.hero = { x: HOME + 190, y: 0, vx: 0, vy: 0, face: 1, w: 28, h: 88, hp: 5 + g.ups.hearts, inv: 0, atk: 0, cd: 0, ph: 0, ground: true, down: 0, safe: [HOME + 190, 0] };
   g.petE = { x: HOME + 130, y: 0, face: 1, hp: s.petHp ?? PET_LIVES, inv: 0, atk: 0, cd: 0, ph: 0, sp: 0 };
   g.people = PEOPLE.map(p => ({ ...p, x: p.hx, y: p.hy, face: -1, ph: p.id, sp: 0, state: g.step || g.saved.includes(p.id) ? 'home' : 'hiding' }));
@@ -87,12 +87,15 @@ function showSaves() {
     d.textContent = `${(PETS[s.pet] || PETS.bunny).name}, ${floor(s.coins || 0)} coins, ${{ feed: 'everyone is hungry', bed: 'time for a sleepover', look: 'chapter two', fight: 'chapter two, a big fight', run: 'run home!', peace: 'you saved the world' }[s.step] || `day ${s.day || 1}, ${PIECES.filter(p => s.q?.[p]?.s === 2).length} of 5 map pieces`}`; b.append(d); b.onclick = () => start(s); return b; }));
 }
 function setMode(m) {
+  const same = m === mode; if (!same) dropFocus(); // before the box is hidden
   if (mode === 'play' && ['pause', 'shop', 'say', 'title', 'chat', 'map'].includes(m) || mode === 'shop') store(); if (m === 'title') { store(); showSaves(); } if (m === 'title' || m === 'create') { $('toasts').innerHTML = ''; if (net.peer) hangUp(); setArea('town'); cam.x = HOME; }
-  if (['shop', 'map', 'chat'].includes(m) && mode === 'play') $('toasts').innerHTML = ''; // nothing covers a menu
+  if (['shop', 'map', 'chat'].includes(m) && mode === 'play' || m === 'friend' && !same) $('toasts').innerHTML = ''; // nothing covers a menu
   mode = m; for (const id of ['title', 'create', 'pause', 'shop', 'dead', 'say', 'won', 'chapter', 'friend', 'chat', 'map']) $(id).hidden = id !== m;
   $('hud').hidden = !playing() || m === 'won' || m === 'chapter' || (m === 'friend' && net.back === 'title'); $('doIt').hidden = true; $('touch').hidden = m !== 'play'; dropStick();
-  if (m !== 'play') for (const k in keys) keys[k] = false; if (document.activeElement) document.activeElement.blur();
+  if (m !== 'play') for (const k in keys) keys[k] = false; if (!same) dropFocus();
 }
+// Keys must go back to the game after typing. An iPad stops sending them if the focus is left on a hidden box, or on nothing.
+function dropFocus() { const a = document.activeElement; if (a && a !== document.body && a !== view) a.blur(); view.focus({ preventScroll: true }); }
 const WAKE = 'What is that noise? Look out of the window. (E)', HUNGRY = 'Everyone is hungry! Buy food and drinks at the market next to your house, then go inside and feed them. (E)';
 function start(s) {
   if (G.run) endRun(); G = newGame(s); if (!AREAS[G.area]) G.area = 'town'; hudCache = {}; $('toasts').innerHTML = ''; setMode('play'); if (G.step === 'run') { setArea('town'); return startRun(true); }
@@ -339,6 +342,7 @@ function render(dt) {
   if (!show) {
     if (!(pet.inv > 0 && pet.hp > 0 && floor(time * 14) % 2)) { shadow(pet.x, pet.y, 24); if (pet.hp > 0) at(pet.x, pet.y - (won ? abs(sin(time * 7)) * 14 : 0), pet.face, .92, () => drawPet(fg, kind, pet.ph * 3.2, pet.sp > 24, won ? 'happy' : '', pet.atk, time)); else { const y = pet.y - 14 + sin(time * 2) * 5; at(pet.x, y, pet.face, .8, () => drawPet(fg, kind, 0, false, 'dizzy', 0, time)); fg.globalAlpha = .3; circ(fg, pet.x, y - 28, 46); fill(fg, '#a8e4ff'); fg.globalAlpha = .9; fg.strokeStyle = '#e8fbff'; fg.lineWidth = 2; fg.stroke(); shine(fg, pet.x, y - 28, 38, PI * 1.1, PI * 1.4, 4); fg.globalAlpha = 1; } }
     if (kind === 'cat' && pet.hp > 0) lamp(pet.x + pet.face * 32, pet.y - 58, 80, '#ffe27a', .5); orb(li, pet.x, pet.y - 40, 170, '#cfe0ff', .35 * night);
+    if (!making && !won && has('baby')) drawBaby(at, shadow);
     if (h.down > 0 && !making) { gw.globalAlpha = .5 * sin(clamp(h.down / 2.6) * PI); const g = gw.createLinearGradient(0, -700, 0, 0); g.addColorStop(0, '#ffe27a00'); g.addColorStop(1, '#ffe9a8'); gw.fillStyle = g; gw.fillRect(h.x - 44, h.y - 700, 88, 700); lamp(h.x, h.y - 40, 260, '#ffe27a'); }
     if (!(hero.inv > 0 && !hero.down && floor(time * 14) % 2)) drawHero(hero, making ? look : G.look, at, shadow, won, making);
     lamp(hero.x + hero.face * 10, hero.y - 60, making ? 150 : 230, '#ffe2b8', making ? .3 : .5);
@@ -416,14 +420,16 @@ function press(k) {
   if (mode === 'create') { if (k === 'c') finishCreator(); return; } if (mode === 'pause') { if (k === 'x') setMode('play'); return; } if (mode === 'shop') { if (k === 'n' || k === 'escape') setMode('play'); else if (SHOP_KEYS[k]) openShop(SHOP_KEYS[k]()); return; }
   if (mode === 'chat') { if (['e', 'enter', ' ', 'c', '1'].includes(k)) pickChat(0); else if (['n', 'escape', '2'].includes(k)) pickChat(chatOptions.length - 1); return; } if (mode === 'map') { if (['n', 'm', 'escape', 'x'].includes(k)) setMode('play'); return; }
   if (mode === 'dead') { if (k === 'c') restart(); return; } if (mode === 'won') { if (k === 'c' && !$('won').hidden) { afterParty(); } return; } if (mode === 'chapter') { if (k === 'c') wakeUp(); return; } if (mode === 'friend') { if (k === 'escape') setMode(net.back); return; } if (mode !== 'play') return;
-  keys[k] = true; if (k === 'g') return setMode('pause'); if (G.run && ['arrowleft', 'a', 'arrowright', 'd'].includes(k)) return runSteer(k === 'arrowleft' || k === 'a' ? -1 : 1); if (G.run && (k === 'arrowdown' || k === 's')) return runSlide(); if (G.run && k === 'p') return runPunch(); if (G.cine || G.scene) return; if (G.run && (SHOP_KEYS[k] || k === 'm')) return; if (k === 'x') save(); else if (k === 'e') { const a = findAct(); if (a) { sfx.coin(); a.run(); } } else if (SHOP_KEYS[k]) openShop(SHOP_KEYS[k]()); else if (k === 'm') openMap(false); else if (k === 'p') attack(); else if (k === 'j' || k === 'arrowup' || k === ' ') keys.jump = .14; else if (k === '2') { clearTimeout(holdTimer); holdTimer = setTimeout(() => { if (keys['2'] && mode === 'play') openSay(); }, 350); }
+  keys[k] = true; if (k === 'g') return setMode('pause'); if (G.run && ['arrowleft', 'a', 'arrowright', 'd'].includes(k)) return runSteer(k === 'arrowleft' || k === 'a' ? -1 : 1); if (G.run && (k === 'arrowdown' || k === 's')) return runSlide(); if (G.run && k === 'p') return runPunch(); if (G.cine || G.scene) return; if (G.run && (SHOP_KEYS[k] || k === 'm')) return; if (k === 'x') save(); else if (k === 'e') { const a = findAct(); if (a) { sfx.coin(); a.run(); } } else if (SHOP_KEYS[k]) openShop(SHOP_KEYS[k]()); else if (k === 'm') openMap(false); else if (k === 'p') attack(); else if (k === 'j' || k === 'arrowup' || k === ' ') keys.jump = .14; else if (k === '2') { holdTimer ||= setTimeout(() => { holdTimer = 0; if (keys['2'] && mode === 'play') openSay(); }, 350); }
 }
+const downAs = {}; // which letter each key gave when it went down: Shift can change it before the key comes up
+const keyName = e => (e.key && e.key !== 'Unidentified' ? e.key.toLowerCase() : /^(Key|Digit)/.test(e.code || '') ? e.code.slice(-1).toLowerCase() : ''); // AutoFill on an iPad sends keys with no name
 addEventListener('keydown', e => {
-  wake(); const k = e.key.toLowerCase(); if (held2 && k === '2') return e.preventDefault(); // still holding the key that opened the box
-  if (e.target.tagName === 'INPUT') { if (k === 'enter') { e.preventDefault(); mode === 'say' ? finishSay() : mode === 'friend' ? joinRoom($('codeBox').value) : e.target.blur(); } if (k === 'escape') mode === 'say' ? setMode('play') : e.target.blur(); return; }
+  wake(); const k = keyName(e); if (!k || e.isComposing) return; if (e.code) downAs[e.code] = k; if (held2 && k === '2') { if (e.repeat) return e.preventDefault(); held2 = false; } // still holding the key that opened the box
+  if (e.target.tagName === 'INPUT') { if (k === 'enter') { e.preventDefault(); mode === 'say' ? finishSay() : e.target === $('codeBox') ? joinRoom($('codeBox').value) : e.target.blur(); } if (k === 'escape') mode === 'say' ? setMode('play') : e.target.blur(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.target.tagName !== 'INPUT') setTouch(false); if (mode === 'play' && (k.startsWith('arrow') || k === ' ')) e.preventDefault(); if (!e.repeat) press(k);
 });
-addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === '2') { held2 = false; if (mode === 'play' && G.told.say !== 1) once('say', 'Hold 2 down to talk.', 3); } });
+addEventListener('keyup', e => { const k = downAs[e.code] || keyName(e); keys[k] = false; if (k === '2') { held2 = false; clearTimeout(holdTimer); holdTimer = 0; if (mode === 'play' && G.told.say !== 1) once('say', 'Hold 2 down to talk.', 3); } });
 addEventListener('blur', () => { held2 = false; for (const k in keys) keys[k] = false; }); addEventListener('pagehide', () => store()); document.addEventListener('visibilitychange', () => { if (document.hidden) store(); if (document.hidden && mode === 'play') setMode('pause'); }); addEventListener('resize', resize);
 function wake() { try { ac = ac || new AudioContext(); if (ac.state === 'suspended') ac.resume(); } catch { /* no sound on this device */ } }
 addEventListener('pointerup', wake); // iPadOS only starts sound when the finger lifts
@@ -460,6 +466,19 @@ for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => {
 });
 for (const ev of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(ev, e => { if (touchOn && e.target.tagName !== 'INPUT') e.preventDefault(); });
 for (const b of document.querySelectorAll('[data-hold]')) for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, () => { keys[b.dataset.hold] = false; b.classList.remove('down'); });
+// An iPad sends no click while another finger is on the glass, for example the thumb that walks. So the game makes that click itself.
+const fingers = new Set(); let second = null, skip = null;
+addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; if (e.isPrimary) fingers.clear(); const b = e.target.closest('button:not([data-hold])'); second = b && fingers.size ? { id: e.pointerId, b } : second; fingers.add(e.pointerId); }, true);
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => {
+  fingers.delete(e.pointerId); if (!second || second.id !== e.pointerId) return; const { b } = second, r = b.getBoundingClientRect(); second = null;
+  if (ev === 'pointerup' && !b.disabled && e.clientX > r.left - 12 && e.clientX < r.right + 12 && e.clientY > r.top - 12 && e.clientY < r.bottom + 12) { b.click(); skip = { b, t: performance.now() + 600 }; }
+}, true);
+addEventListener('click', e => { if (e.isTrusted && skip && performance.now() < skip.t && skip.b.contains(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); } }, true); // other tablets do send it
+// A tap outside the box ends the typing, and the page goes back to its place after the keyboard has moved it.
+addEventListener('click', e => { if (mode !== 'say' && document.activeElement?.tagName === 'INPUT' && e.target.tagName !== 'INPUT') dropFocus(); });
+addEventListener('focusout', () => setTimeout(() => { if (document.activeElement?.tagName !== 'INPUT') scrollTo(0, 0); }, 60));
+$('friendName').addEventListener('input', () => { heroName = $('nameBox').value = $('friendName').value.trim(); if (playing()) G.name = heroName || 'You'; storeSettings(); });
+$('sayBox').addEventListener('input', () => { sayT = max(sayT, 8); }); // never closes in the middle of a word
 addEventListener('click', e => { const b = e.target.closest('[data-tap]'); if (b) { press(b.dataset.tap); keys[b.dataset.tap] = false; } });
 $('mute').onclick = e => { muted = !muted; if (muted && 'speechSynthesis' in window) speechSynthesis.cancel(); $('muteText').textContent = muted ? 'Sound off' : 'Sound on'; $('mute').classList.toggle('off', muted); $('mute').blur(); storeSettings(); }; $('talk').onclick = () => { openSay(); held2 = false; }; $('sayGo').onclick = finishSay;
 $('btnNew').onclick = () => { net.want = ''; openCreator(); }; $('btnFriend').onclick = $('btnFriend2').onclick = showFriend; $('btnHost').onclick = () => hostRoom(); $('btnJoin').onclick = () => joinRoom($('codeBox').value); $('friendGo').onclick = () => setMode('play'); $('friendLeave').onclick = () => { if (net.peer) { hangUp(); if (net.back === 'play') return setMode('play'); } setMode(net.back); }; $('wonRun').onclick = () => { setMode('play'); G.zombies = []; G.lap = 0; startRun(); }; $('btnMenu').onclick = () => setMode('title'); $('btnRandom').onclick = () => { look = makeLook(floor(Math.random() * 1e5), Math.random() < .5); buildCreator(); };
@@ -491,4 +510,5 @@ setTouch(navigator.maxTouchPoints > 0 || matchMedia('(any-pointer:coarse)').matc
 { const s = readJson(SET_KEY, null); if (s) { look = { ...look, ...s.look }; if (PETS[s.petPick]) petPick = s.petPick; heroName = $('nameBox').value = String(s.heroName || ''); if (s.muted) $('mute').click(); } }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // asks the browser not to clear the saves
 // Let the loading text show before the scenery is painted.
-setTimeout(() => { paintAll(); $('loading').remove(); if (location.hash === '#run') start({ id: 'run-only', chapter: 2, step: 'run', house: 3, saved: PEOPLE.map((_, i) => i), q: Object.fromEntries(Object.keys(QUESTS).map(k => [k, { s: 2, n: 0 }])), broken: [] }); requestAnimationFrame(frame); }, 40);
+setTimeout(() => { paintAll(); $('loading').remove(); if (location.hash === '#run') start({ id: 'run-only', chapter: 2, step: 'run', house: 3, saved: PEOPLE.map((_, i) => i), q: Object.fromEntries(Object.keys(QUESTS).map(k => [k, { s: 2, n: 0 }])), broken: [] }); fromLink(); requestAnimationFrame(frame); }, 40);
+addEventListener('hashchange', fromLink);

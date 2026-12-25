@@ -15,12 +15,19 @@ const ids = (list, n) => [...new Set(Array.isArray(list) ? list : [])].filter(i 
 
 /* ---------- opening and joining a room ---------- */
 const status = text => { $('friendText').textContent = text; };
-let loading = null;
-const loadPeer = () => (loading ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/vendor/peerjs.min.js'; s.onload = ok; s.onerror = () => { loading = null; no(new Error('no script')); }; document.head.append(s); }));
+const loaded = {}, loadScript = src => (loaded[src] ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { delete loaded[src]; no(new Error('no script')); }; document.head.append(s); }));
+const loadPeer = () => loadScript('js/vendor/peerjs.min.js');
+// The square that a camera can read. It is made on this device and holds the address of the game with the room code after the #, which browsers do not send to the website.
+async function drawCode(code) {
+  const cv = $('roomPic'); if (cv.dataset.code === code) return; cv.hidden = true; try { await loadScript('js/vendor/qrcode.js'); } catch { return; } if (net.code !== code) return; // typing the letters still works
+  const q = qrcode(0, 'M'); q.addData(`${location.origin}${location.pathname}#room=${code}`); q.make(); const n = q.getModuleCount(), s = 8, c = cv.getContext('2d'); cv.width = cv.height = (n + 8) * s; c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.fillStyle = '#000';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) c.fillRect((x + 4) * s, (y + 4) * s, s, s); cv.dataset.code = code; cv.hidden = false;
+}
+function fromLink() { const m = /^#room=([a-z]{5})$/i.exec(location.hash); if (!m) return; history.replaceState(null, '', location.pathname + location.search); if (mode !== 'title') setMode('title'); showFriend(); joinRoom(m[1]); }
 function showFriend() {
-  const inGame = playing(); net.back = inGame ? 'play' : 'title'; setMode('friend'); $('friendMenu').hidden = !!net.code || net.on; $('friendRoom').hidden = !net.code; $('roomCode').textContent = net.code; $('joinRow').hidden = inGame; $('codeBox').value = '';
+  const inGame = playing(); net.back = inGame ? 'play' : 'title'; setMode('friend'); $('friendMenu').hidden = !!net.code || net.on; $('friendRoom').hidden = !net.code; $('roomCode').textContent = net.code; $('joinRow').hidden = inGame; $('codeBox').value = ''; $('nameRow').hidden = net.on || !!heroName || (inGame && G.name !== 'You'); if (net.code) drawCode(net.code);
   $('btnHost').firstChild.textContent = inGame ? 'Open a room for this game' : loadSaves().length ? `Open a room for ${loadSaves()[0].name === 'You' ? 'my newest game' : `${loadSaves()[0].name}'s game`}` : 'Open a room';
-  status(net.on ? `You are playing with ${mate ? mate.name : 'your friend'}.` : net.code ? '' : 'Two players, two devices. One opens a room, and the other types the code.'); $('friendGo').hidden = !inGame; $('friendLeave').textContent = net.on ? 'Stop playing together' : net.code ? 'Close the room' : 'Back';
+  status(net.on ? `You are playing with ${mate ? mate.name : 'your friend'}.` : net.code ? '' : 'Two players, two devices. One opens a room. The other scans the picture, or types the code.'); $('friendGo').hidden = !inGame; $('friendLeave').textContent = net.on ? 'Stop playing together' : net.code ? 'Close the room' : 'Back';
 }
 async function hostRoom(tries = 0) {
   if (!playing() || net.back === 'title') { const s = loadSaves()[0]; if (!s) { net.want = 'host'; return openCreator(); } start(s); setMode('friend'); net.back = 'play'; }
@@ -57,7 +64,8 @@ const settledDown = () => ['play', 'pause', 'shop', 'say', 'friend', 'chat', 'ma
 // The missions and the broken houses are shared; what you carry is your own.
 const cleanQuests = q => Object.fromEntries(Object.keys(QUESTS).filter(id => q && Object.hasOwn(q, id) && [1, 2].includes(q[id]?.s)).map(id => [id, { s: q[id].s, n: num(q[id].n, 0, 99) | 0 }]));
 const cleanBroken = b => ['h1', 'h2', 'h3', 'h4'].filter(h => Array.isArray(b) && b.includes(h));
-const blankMate = m => ({ area: 'town', run: null, name: String(m.name || 'Friend').slice(0, 12), look: cleanLook(m.look), kind: PETS[m.pet] ? m.pet : 'bunny', inside: false, busy: true, ate: 0, bag: [0, 0], trail: [], say: null, hero: { x: HOME + 190, y: 0, vx: 0, vy: 0, face: 1, ph: 0, atk: 0, down: 0, inv: 0, hp: 5, max: 5, ground: true, weapon: 'fist', side: 'hero' }, pet: { x: HOME + 130, y: 0, face: 1, sp: 0, ph: 0, atk: 0, inv: 0, hp: 3, side: 'pet' } });
+const friendName = n => { const t = String(n || '').trim().slice(0, 12); return !t || t === 'You' ? 'Friend' : t; }; // 'You' is what a player with no name is called on their own screen
+const blankMate = m => ({ area: 'town', run: null, name: friendName(m.name), look: cleanLook(m.look), kind: PETS[m.pet] ? m.pet : 'bunny', inside: false, busy: true, ate: 0, bag: [0, 0], trail: [], say: null, hero: { x: HOME + 190, y: 0, vx: 0, vy: 0, face: 1, ph: 0, atk: 0, down: 0, inv: 0, hp: 5, max: 5, ground: true, weapon: 'fist', side: 'hero' }, pet: { x: HOME + 130, y: 0, face: 1, sp: 0, ph: 0, atk: 0, inv: 0, hp: 3, side: 'pet' } });
 const HEAR = {
   full() { hangUp(); status('Two people are already playing in that room.'); }, bye() { lost(); },
   world(m) { // the guest builds the host's world around their own coins and things
@@ -93,6 +101,7 @@ const HEAR = {
   shot(m) { if (!mate || !mateHere() || mate.inside || G.inside) return; G.shots.push({ x: num(m.x, 0, 9999), y: num(m.y, -900, 100), vx: num(m.vx, -900, 900), vy: num(m.vy, -900, 900), kind: pick(['star', 'magic', 'bone', 'shoe'], m.s), dmg: 0, t: 1.1, ghost: true }); },
   save(m) { const p = G.people[m.id]; if (mate && p && p.state === 'hiding') rescue(p, true); },
   q(m) { if (!mate || !Object.hasOwn(QUESTS, m.id)) return; if (m.s === 1) accept(m.id, true); else if (m.s === 2) finish(m.id, true); },
+  found(m) { const f = Object.hasOwn(QUESTS, m.id) && QUESTS[m.id].find; if (!mate || !f || !active(m.id) || has(f[0])) return; addItem(f[0]); toast(`${mate.name} found it! Take it back to ${folkOf(QUESTS[m.id].who).name}.`, 5); store(); }, // either of you can hand it in
   mend(m) { if (mate && G.broken.includes(m.id)) mendHouse(m.id, true); },
   sleep() { if (mate && !frozen() && phase() !== 'day') sleepNow(true); },
   bolt(m) { if (mate && mateHere() && !G.inside) addBolt({ x: num(m.x, 0, 9999), y: num(m.y, -900, 0), vx: num(m.vx, -500, 500), vy: num(m.vy, -500, 500) }); },

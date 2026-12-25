@@ -71,8 +71,10 @@ kbd { font:inherit; } .ic { display:none; } .forTouch { display:none; } body:not
 
 /* ---------- playing with a friend ---------- */
 #friend { background:rgba(12,8,40,.62); } #friend .panel { width:min(560px,94vw); } #friendText { min-height:1.4em; color:var(--mint); } #hMate { border-color:var(--mint); }
+#view:focus { outline:none; } #nameRow { margin-bottom:14px; } #friendName { text-align:center; } #nameRow[hidden] { display:none; }
+#friendRoom:not([hidden]) { display:flex; gap:22px; align-items:center; justify-content:center; } #friendRoom p { margin:0 0 8px; } #roomPic { width:min(230px,38vw,50vh); height:auto; border-radius:14px; flex:none; image-rendering:pixelated; } @media (max-width:520px) { #friendRoom:not([hidden]) { flex-direction:column; gap:12px; } #roomPic { width:min(230px,60vw); } }
 #joinRow { display:flex; gap:12px; margin-top:16px; } #codeBox { font-size:26px; text-align:center; letter-spacing:.18em; text-transform:uppercase; } #codeBox::placeholder { letter-spacing:0; text-transform:none; font-size:19px; }
-#roomCode { display:block; font-size:clamp(48px,12vw,84px); line-height:1.1; letter-spacing:.14em; margin-right:-.14em; color:var(--gold); user-select:text; -webkit-user-select:text; }
+#roomCode { display:block; font-size:clamp(34px,7vw,54px); line-height:1.1; letter-spacing:.14em; margin-right:-.14em; color:var(--gold); user-select:text; -webkit-user-select:text; }
 .scene #hud, .scene #touch, .scene #doIt { visibility:hidden; } /* nothing covers a story scene */
 .scene #hud button { pointer-events:none; }
 @media (orientation:portrait) { .touch .side:has(#hMate:not([hidden])) + .mid { top:166px; } }

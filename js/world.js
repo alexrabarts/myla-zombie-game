@@ -132,6 +132,7 @@ const QUESTS = {
 const PIECES = ['e1', 'f1', 'd1', 'g1', 'lost'], MAIN = ['m1', 'm2', 'e1', 'f1', 'd1', 'g1', 'lost', 'wiz'];
 const active = id => G.q[id]?.s === 1, done = id => G.q[id]?.s === 2, pieces = () => PIECES.filter(done).length, has = (k, n = 1) => (G.bag[k] || 0) >= n, lacks = need => Object.keys(need).find(k => !has(k, need[k]));
 const isReady = id => { const q = QUESTS[id]; if (!active(id)) return false; return q.bring ? !lacks(q.bring) : q.beat ? G.q[id].n >= q.beat : q.find ? has(q.find[0]) : q.mend ? !G.broken.includes(q.mend) : q.pieces ? pieces() >= 5 : false; };
+const waiting = n => Object.keys(QUESTS).find(id => (QUESTS[id].to === n.id && active(id)) || (QUESTS[id].who === n.id && isReady(id))); // you have something for this person
 const offered = n => Object.keys(QUESTS).find(id => QUESTS[id].who === n.id && !G.q[id] && (!QUESTS[id].after || done(QUESTS[id].after)) && (!QUESTS[id].piece || G.q.m2));
 function addItem(k, n = 1, x, y) { G.bag[k] = (G.bag[k] || 0) + n; if (x !== undefined) { word(x, y - 40, `+${many(k, n)}`, '#fff'); burst(x, y - 20, 12, GOLD, 200); } sfx.coin(); }
 function useItems(need) { for (const k in need) { G.bag[k] -= need[k]; if (!G.bag[k]) delete G.bag[k]; } }
@@ -150,7 +151,7 @@ function source(k) {
   if (src && AREAS[src]) { const t = near(AREAS[src]); if (t) return { area: src, x: t[0], name: itemName(k) }; } if (k === 'apple') return { area: 'meadow', x: 560, name: 'Apples' }; return shop ? { area: HOMES[shop].area, x: HOMES[shop].x, name: SHOPS[shop].name, shop } : null;
 }
 function questSpot(id) {
-  const q = QUESTS[id], person = n => ({ area: n.area, x: (G.folk.find(f => f.n === n) || n).x, name: n.name }); if (!q) return null;
+  const q = QUESTS[id], person = n => ({ area: n.area, x: (f => (f ? (f.in ? f.door : f.x) : n.x))(G.folk.find(f => f.n === n)), name: n.name }); if (!q) return null;
   if (id === 'wiz') return { area: 'mountain', x: 2500, name: 'The wizard' }; if (q.lost) { const p = G.people.filter(p => p.state === 'hiding').sort((a, b) => (b.area === AREA) - (a.area === AREA) || (a.area === b.area ? abs(a.x - G.hero.x) - abs(b.x - G.hero.x) : 0))[0]; return p ? { area: p.area, x: p.x, name: p.name } : null; }
   if (!G.q[id] || isReady(id)) return person(folkOf(q.who)); if (q.to) return person(folkOf(q.to)); if (q.bring) return source(lacks(q.bring)); if (q.find) return { area: q.find[1], x: q.find[2], name: itemName(q.find[0]) };
   if (q.mend) { const k = lacks(MEND); return k ? source(k) : { area: HOMES[q.mend].area, x: HOMES[q.mend].x, name: 'Broken house' }; }
@@ -220,7 +221,7 @@ function updateWorld(dt) {
   if (!frozen()) { const was = G.food; G.food = max(0, G.food - dt * .3); if (was >= 30 && G.food < 30) toast('Your tummy rumbles. Eat something! Open your bag, or press E when you have food.', 6); if (G.food <= 0 && (G.starve = (G.starve || 0) + dt) > 14) { G.starve = 0; if (h.hp > 1) { h.hp--; sfx.hurt(); toast('You are too hungry! Find fruit, or buy a snack.', 5); } } }
   updateFolk(dt); nightSpawn(dt); updateBolts(dt); if (G.inside) return; const got = G.got[G.area] ||= [], a = AREAS[G.area];
   a.picks.forEach(([k, x, y], i) => { if (!got.includes(i) && abs(h.x - x) < 38 && h.y - 88 < -y + 6 && h.y > -y - 46) { got.push(i); addItem(k, 1, x, -y); once('pick', 'You found something! It goes into your bag.', 5); } });
-  for (const id in QUESTS) { const f = QUESTS[id].find; if (f && active(id) && f[1] === G.area && !has(f[0]) && abs(h.x - f[2]) < 50 && abs(h.y + f[3]) < 70) { addItem(f[0], 1, f[2], -f[3]); toast(`You found it! Take it back to ${folkOf(QUESTS[id].who).name}.`, 5); } }
+  for (const id in QUESTS) { const f = QUESTS[id].find; if (f && active(id) && f[1] === G.area && !has(f[0]) && abs(h.x - f[2]) < 50 && abs(h.y + f[3]) < 70) { addItem(f[0], 1, f[2], -f[3]); G.track = id; share({ k: 'found', id }); toast(`You found it! Take it back to ${folkOf(QUESTS[id].who).name}.`, 5); store(); } }
   if (G.after > 0 && (G.after -= dt) <= 0) wizardSorry();
 }
 function chop(i, x) { const h = G.hero; h.atk = 1; h.cd = .34; h.face = Math.sign(x - h.x) || 1; const t = G.chop?.i === i && G.chop.a === G.area ? G.chop : (G.chop = { i, a: G.area, n: 0 }); t.n += has('axe') ? 2 : 1; t.t = .3; sfx.hit(); G.shake = 3; burst(x, -60, 8, ['#c98f58', '#6fae55', '#e8c49a'], 220, false); if (t.n >= 4) { G.got[G.area].push(`t${i}`); G.chop = null; beep(140, 50, .5, 'sawtooth', .07); burst(x, -140, 34, ['#4fae62', '#7ac46a', '#c98f58'], 380, false); addItem('wood', has('axe') ? 4 : 3, x, -30); } }
@@ -229,7 +230,7 @@ function mendHouse(id, by) { G.broken = G.broken.filter(b => b !== id); const x 
 // What the E key does out in the world: the nearest thing wins.
 function worldAct() {
   const h = G.hero, a = AREAS[G.area], list = [], add = (x, r, label, run, bias = 0) => { const d = abs(h.x - x); if (d < r) list.push([d + bias, { label, run }]); }; if (h.y < 0) return null;
-  for (const f of G.folk) if (!f.in) add(f.x, 62, `Talk to ${f.n.name}`, () => talk(f.n), -30);
+  for (const f of G.folk) if (!f.in) add(f.x, 62, `Talk to ${f.n.name}`, () => talk(f.n), -30); else if (waiting(f.n)) add(f.door, 80, `Knock: ${f.n.name}`, () => { beep(190, 120, .09, 'square', .05); beep(190, 120, .09, 'square', .05, .16); talk(f.n); }, -30); // people who hide still open the door for a finished mission
   for (const o of a.homes) { if (G.broken.includes(o.id)) { const k = lacks(MEND); add(o.x, 90, k ? 'Look at the broken house' : 'Mend the house', k ? () => toast(`To mend it you need a hammer, 3 wood and 2 nails. You still need: ${itemName(k).toLowerCase()}.`, 6) : () => mendHouse(o.id), -20); } if (SHOPS[o.id]) add(o.x, 60, shut(o.id) ? `${SHOPS[o.id].name}: closed` : `Go into the ${SHOPS[o.id].name.toLowerCase()}`, shut(o.id) ? () => toast('The shop is shut for the night. Come back in the morning.', 4) : () => goShop(o.id)); }
   for (const x of a.signs) add(x, 80, 'Look at the map and go', () => openMap(true)); if (a.board) add(a.board, 80, 'Look for a job', () => openShop('board')); a.trees.forEach((x, i) => { if (!(G.got[G.area] || []).includes(`t${i}`)) add(x, 60, 'Chop wood', () => chop(i, x)); });
   if (G.area === 'town') { add(HOME, 50, 'Go inside', () => goIn()); if (phase() === 'day' || G.step === 'feed') add(MARKET, 100, 'Buy food', () => openShop('food')); }
@@ -321,13 +322,20 @@ function drawThings(spr, vis, orb, at) {
   a.picks.forEach(([k, x, y], i) => { if (got.includes(i) || !vis(x)) return; const hang = k === 'apple'; if (!hang && y === 0 && ['berries', 'crystal'].includes(k)) stamp(fg, propSprite(k === 'berries' ? 'bush' : 'rock', 0), x, 2, .6, 0, .6); stamp(fg, itemSprite(k), x, -y - 18 + (hang ? sin(time * 2 + x) * 2 : abs(sin(time * 2.4 + x)) * -5), .92, 0, .92); orb(gw, x, -y - 18, 40, k === 'crystal' ? '#5df2d6' : '#ffe27a', .22 + glow * .18); });
   for (const id in QUESTS) { const f = QUESTS[id].find; if (f && active(id) && f[1] === AREA && !has(f[0]) && vis(f[2])) { stamp(fg, itemSprite(f[0]), f[2], -f[3] - 22 + sin(time * 3) * 4, 1.2, 0, 1.2); orb(gw, f[2], -f[3] - 22, 70, '#ffe27a', .5 + glow * .3); } }
 }
+function badge(x, y, ready) { ui.save(); circ(ui, x, y, 19); paint(ui, ready ? '#7df0c0' : '#ffd45e', x - 19, y - 19, 38, 38, 3); ui.textAlign = 'center'; ui.font = '900 28px "Arial Rounded MT Bold", system-ui, sans-serif'; ui.fillStyle = '#2a1650'; ui.fillText(ready ? '★' : '!', x, y + 10); ui.restore(); }
+// The lost baby bunny hops along behind whoever found it, until Mrs Hop has him back.
+const kid = { x: 0, y: 0, face: 1 };
+function drawBaby(at, shadow) {
+  const L = net.guest && mateHere() && !mate.inside ? mate.hero : G.hero, tx = L.x - L.face * 118, d = tx - kid.x; if (abs(d) > 500) { kid.x = tx; kid.y = L.y; } const go = abs(d) > 6; kid.x += d * .09; kid.y += (L.y - kid.y) * .2; if (go) kid.face = Math.sign(d);
+  shadow(kid.x, kid.y, 14); at(kid.x, kid.y - (go ? abs(sin(time * 11)) * 12 : 0), kid.face, .5, () => drawPet(fg, 'bunny', 0, false, 'happy'));
+}
 function drawFolks(vis, at, shadow, orb, night) {
   for (const f of G.folk) {
-    if (f.in || !vis(f.x)) continue; const L = f.n.look, k = L.small || .96, fly = L.wings ? -26 + sin(time * 2.2 + f.x) * 8 : 0, walk = f.sp > 12, t = time + f.n.x; shadow(f.x, 0, 20); const pose = f.scared && !walk ? scaredPose(t) : walk ? (L.wings ? { ...jumpPose(0), tilt: .1 } : walkPose(f.ph, f.sp > 100 ? 1.2 : .8)) : { ...idlePose(t), mood: t % 9 < 5 ? 'happy' : '', blink: t % 3.7 < .13 };
+    if (f.in && vis(f.door) && waiting(f.n)) badge(f.door, -190 + sin(time * 4) * 4, true); if (f.in || !vis(f.x)) continue; const L = f.n.look, k = L.small || .96, fly = L.wings ? -26 + sin(time * 2.2 + f.x) * 8 : 0, walk = f.sp > 12, t = time + f.n.x; shadow(f.x, 0, 20); const pose = f.scared && !walk ? scaredPose(t) : walk ? (L.wings ? { ...jumpPose(0), tilt: .1 } : walkPose(f.ph, f.sp > 100 ? 1.2 : .8)) : { ...idlePose(t), mood: t % 9 < 5 ? 'happy' : '', blink: t % 3.7 < .13 };
     at(f.x, fly, f.face, k, () => (L.mon ? drawFriendly(fg, L, f.ph, t) : drawPerson(fg, L, f.scared ? { ...pose, mood: 'scared' } : pose))); orb(li, f.x, -50, 130, '#ffd9a0', .4 * night); if (L.wings) orb(gw, f.x, fly - 40, 70, L.wing, .25);
-    const top = fly - (L.animal === 'deer' ? 142 : L.mon ? 124 : 132) * k, id = f.n.id, ready = Object.keys(QUESTS).some(q => (QUESTS[q].who === id && isReady(q)) || (QUESTS[q].to === id && active(q))), mark = ready ? '★' : offered(f.n) ? '!' : '';
+    const top = fly - (L.animal === 'deer' ? 142 : L.mon ? 124 : 132) * k, ready = waiting(f.n), mark = ready ? '★' : offered(f.n) ? '!' : '';
     if (f.scared && (time + f.n.x) % 4 < 2.2) bubble(f.x, top - 4, f.n.home && G.broken.includes(f.n.home) ? 'My door is broken!' : SMALL_TALK.dusk[f.n.x % 5]); else if (!f.scared && (time * .8 + f.n.x) % 14 < 2.6 && abs(f.x - G.hero.x) > 70) bubble(f.x, top - 4, f.n.says[f.n.x % f.n.says.length]);
-    else if (mark) { const y = top - 6 + sin(time * 4) * 4; ui.save(); circ(ui, f.x, y, 19); paint(ui, ready ? '#7df0c0' : '#ffd45e', f.x - 19, y - 19, 38, 38, 3); ui.textAlign = 'center'; ui.font = '900 28px "Arial Rounded MT Bold", system-ui, sans-serif'; ui.fillStyle = '#2a1650'; ui.fillText(mark, f.x, y + 10); ui.restore(); }
+    else if (mark) badge(f.x, top - 6 + sin(time * 4) * 4, ready);
     if (abs(f.x - G.hero.x) < 160) { ui.save(); ui.textAlign = 'center'; ui.font = '800 14px "Arial Rounded MT Bold", system-ui, sans-serif'; ui.lineJoin = 'round'; ui.lineWidth = 4.5; ui.strokeStyle = '#2a1650'; ui.fillStyle = '#ffe9b0'; ui.strokeText(f.n.name, f.x, 22); ui.fillText(f.n.name, f.x, 22); ui.restore(); }
   }
   for (const o of AREAS[AREA].homes) if (SHOPS[o.id] && vis(o.x) && shut(o.id)) at(o.x, -44, 1, 1, () => { line(fg, '#3a2b55', 1.6, [[-20, -8], [0, -22], [20, -8]]); signBoard(fg, 'CLOSED', 0, 76); });

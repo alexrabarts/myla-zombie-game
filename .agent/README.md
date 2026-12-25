@@ -30,3 +30,11 @@ The run (25 December 2026): "switch it from 2D to turn 90 degrees 3D at the end 
 Choices we made: the brief says "bunny, horse, or dog" but describes a cat, so both exist. The monsters' looks, the pillow fight, the prices, the fight after the screams, the map pieces, the names, the missions and the sorry wizard are ours, not the brief's. Apples and water are free when you cannot pay, so nobody gets stuck. After losing, house, upgrades and items are kept. The cage and 10 trillion coins of the first brief are gone.
 
 Gotcha: all scene art is lit by the light canvas in `render`, so a colour that looks wrong is often the ambient light, not the paint.
+
+iPad typing and taps (`test/tablet.js` guards these; it cannot show a real iPad keyboard):
+- Give the focus back to `#view` with `dropFocus()` before a text box is hidden. Do not only call `blur()`.
+- Safari sends no `click` while another finger is on the glass, so the game makes that click itself for buttons.
+- A key can arrive with no name (AutoFill), or come up under another name than it went down with (Shift). Use `keyName()` and `downAs`.
+- Every text box has `autocorrect="off"` and `spellcheck="false"`.
+
+People who hide at dusk still open the door when you have a finished mission for them (`waiting()`). A found thing goes to both players (`found`), so either can hand it in. A player without a name is "You" only on their own screen; `friendName()` makes it "Friend" on the other. `#room=CODE` in the address joins a room (`fromLink()`), and the QR code holds that address.
