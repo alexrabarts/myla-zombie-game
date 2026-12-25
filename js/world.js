@@ -86,7 +86,7 @@ const FOLK = [
   { id: 'mayor', name: 'Mayor Maple', area: 'town', x: 1900, home: 'hall', look: villager(14, true, { hat: 'top', hair: 'buns', hairCol: '#e8e4f2', top: '#4d8dff', dress: true }), says: ['Be inside before dark!', 'What a lovely day!'], lines: ['Our town is very old. The elves helped us to build it.', 'Look at the timer. When it reaches zero, it is night.', 'The board next to me has jobs. They change every morning.'] },
   { id: 'wren', name: 'Granny Wren', area: 'town', x: 2990, home: 'h1', look: villager(4, true, { hair: 'buns', hairCol: '#e8e4f2', hat: 'glasses', top: '#9a6cff', dress: true }), says: ['Hello, dear!', 'My poor old house...'], lines: ['When I was small, I danced with the fairies.', 'Apples grow in the Sunny Meadow. Jump to get them!'] },
   { id: 'finch', name: 'Mr Finch', area: 'town', x: 3860, home: 'h2', look: villager(8, false, { hat: 'glasses', beard: '#b8672f' }), says: ['I love to read.'], lines: ['Elves love fairy dust. Sell it to them, not to me!', 'Every shop likes different things. It pays more for those.'] },
-  { id: 'bea', name: 'Bea', area: 'town', x: 4730, home: 'h3', look: villager(21, true, { top: '#ffd04a' }), says: ['La la la!'], lines: ['Carrots grow in the Sunny Meadow.', 'If you get hungry, open your bag and eat something.'] },
+  { id: 'bea', name: 'Bea', get area() { return beaAway() ? 'woods' : 'town'; }, get x() { return beaAway() ? 2760 : 4730; }, get home() { return beaAway() ? 'e2' : 'h3'; }, look: villager(21, true, { top: '#ffd04a' }), says: ['La la la!'], lines: ['Carrots grow in the Sunny Meadow.', 'If you get hungry, open your bag and eat something.'] },
   { id: 'pip', name: 'Pip', area: 'town', x: 5160, home: 'h4', look: villager(6, false, { hat: 'cap', small: .8 }), says: ['Catch me!', 'Zoom!'], lines: ['Can you jump two times? Press jump again in the air!', 'I am not scared of zombies. Well... a little bit.'] },
   { id: 'grim', name: 'Grimble the wizard', area: 'town', x: 1560, look: WIZ, when: () => G.step === 'peace', says: ['I have friends now!'], lines: ['I am so sorry about the zombies. The last ones will go away soon.', 'Everybody came to my party! Even the monsters!'] },
   { id: 'thistle', name: 'Elder Thistle', area: 'woods', x: 3400, home: 'e3', look: elf(10, false, { beard: '#f0ecff', hairCol: '#e8e4f2', hair: 'long', top: '#2f8f7c' }), says: ['The trees whisper...'], lines: ['Our houses have grass on top. Sheep like them very much.', 'Chop a tree and it grows back by morning. It is a magic wood.'] },
@@ -127,14 +127,15 @@ const QUESTS = {
   d2: { who: 'bramble', title: 'Guard the pumpkins', beat: 10, coins: 70, ask: 'Zombies stamp on my pumpkins every night. Beat 10 of them, please!', thanks: 'My pumpkins are safe! Thank you, brave one.' },
   d3: { who: 'hop', title: 'The lost baby bunny', find: ['baby', 'hollow', 2120, 0], coins: 40, reward: { honey: 1 }, ask: 'Oh no! My smallest baby hopped away. I think he went to the Monster Hollow. Please bring him home!', thanks: 'My little baby! Thank you, thank you! Have some honey.' },
   b1: { who: 'coral', title: 'Mend the boat', bring: { wood: 5, rope: 1 }, coins: 45, reward: { shell: 3 }, ask: 'My boat has a hole in it. I need 5 wood and 1 elf rope. The elves sell rope in the woods.', thanks: 'She floats! Thank you, sailor.' },
+  soup: { title: 'Midnight Soup', coins: 150 }, // js/soup.js
   g2: { who: 'blip', title: 'Shells for Blip', bring: { shell: 3 }, coins: 25, reward: { goo: 1 }, ask: 'Blip has never seen the sea. Can you bring Blip 3 shells?', thanks: 'Blip can hear the sea! Swoosh! Here is some goo.' },
 };
 const PIECES = ['e1', 'f1', 'd1', 'g1', 'lost'], MAIN = ['m1', 'm2', 'e1', 'f1', 'd1', 'g1', 'lost', 'wiz'];
 const active = id => G.q[id]?.s === 1, done = id => G.q[id]?.s === 2, pieces = () => PIECES.filter(done).length, has = (k, n = 1) => (G.bag[k] || 0) >= n, lacks = need => Object.keys(need).find(k => !has(k, need[k]));
 const isReady = id => { const q = QUESTS[id]; if (!active(id)) return false; return q.bring ? !lacks(q.bring) : q.beat ? G.q[id].n >= q.beat : q.find ? has(q.find[0]) : q.mend ? !G.broken.includes(q.mend) : q.pieces ? pieces() >= 5 : false; };
-const waiting = n => Object.keys(QUESTS).find(id => (QUESTS[id].to === n.id && active(id)) || (QUESTS[id].who === n.id && isReady(id))); // you have something for this person
+const waiting = n => Object.keys(QUESTS).find(id => (QUESTS[id].to === n.id && active(id)) || (QUESTS[id].who === n.id && isReady(id))) || (soupFriend(n) ? 'soup' : undefined); // you have something for this person
 // One mission at a time in each place. The mayor's two come first, and the next one opens when the last one there is done. The long ones (map pieces, lost people, wizard) run beside the others.
-const LONG = ['m2', 'lost', 'wiz'], homeOf = id => folkOf(QUESTS[id].who)?.area;
+const LONG = ['m2', 'lost', 'wiz', 'soup'], homeOf = id => folkOf(QUESTS[id].who)?.area;
 function nextIn(area) {
   if (!done('m1')) return area === 'town' && !G.q.m1 ? 'm1' : ''; if (!G.q.m2) return area === 'town' ? 'm2' : '';
   const list = Object.keys(QUESTS).filter(id => !LONG.includes(id) && homeOf(id) === area); return list.some(active) ? '' : list.find(id => !G.q[id]) || '';
@@ -159,13 +160,13 @@ function source(k) {
 }
 function questSpot(id) {
   const q = QUESTS[id], person = n => ({ area: n.area, x: (f => (f ? (f.in ? f.door : f.x) : n.x))(G.folk.find(f => f.n === n)), name: n.name }); if (!q) return null;
-  if (id === 'wiz') return { area: 'mountain', x: 2500, name: 'The wizard' }; if (q.lost) { const p = G.people.filter(p => p.state === 'hiding').sort((a, b) => (b.area === AREA) - (a.area === AREA) || (a.area === b.area ? abs(a.x - G.hero.x) - abs(b.x - G.hero.x) : 0))[0]; return p ? { area: p.area, x: p.x, name: p.name } : null; }
+  if (id === 'soup') return active(id) ? soupSpot() : null; if (id === 'wiz') return { area: 'mountain', x: 2500, name: 'The wizard' }; if (q.lost) { const p = G.people.filter(p => p.state === 'hiding').sort((a, b) => (b.area === AREA) - (a.area === AREA) || (a.area === b.area ? abs(a.x - G.hero.x) - abs(b.x - G.hero.x) : 0))[0]; return p ? { area: p.area, x: p.x, name: p.name } : null; }
   if (!G.q[id] || isReady(id)) return person(folkOf(q.who)); if (q.to) return person(folkOf(q.to)); if (q.bring) return source(lacks(q.bring)); if (q.find) return { area: q.find[1], x: q.find[2], name: itemName(q.find[0]) };
   if (q.mend) { const k = lacks(MEND); return k ? source(k) : { area: HOMES[q.mend].area, x: HOMES[q.mend].x, name: 'Broken house' }; }
   if (q.beat) { const z = G.zombies.filter(z => z.state !== 'ko').sort((a, b) => abs(a.x - G.hero.x) - abs(b.x - G.hero.x))[0]; return z ? { area: AREA, x: z.x, name: 'Zombies' } : null; } return null;
 }
 function questText(id) {
-  const q = QUESTS[id], g = G.q[id]; if (!q) return ['Explore the magical world!', 1]; if (!g) return [`Talk to <b>${folkOf(q.who).name}</b>`, 0]; if (isReady(id) && q.who) return [`Go back to <b>${folkOf(q.who).name}</b>`, 1];
+  const q = QUESTS[id], g = G.q[id]; if (!q) return ['Explore the magical world!', 1]; if (id === 'soup') return soupText(); if (!g) return [`Talk to <b>${folkOf(q.who).name}</b>`, 0]; if (isReady(id) && q.who) return [`Go back to <b>${folkOf(q.who).name}</b>`, 1];
   if (q.lost) return [`People found: <b>${following().length} of 10</b>`, following().length / 10]; if (q.pieces) return [`Map pieces: <b>${pieces()} of 5</b>`, pieces() / 5]; if (q.beat) return [phase() === 'day' && !G.zombies.some(z => z.state !== 'ko') ? `Zombies come at night: <b>${g.n} of ${q.beat}</b>` : `Zombies beaten: <b>${g.n} of ${q.beat}</b>`, g.n / q.beat];
   if (q.bring) { const k = lacks(q.bring); return [`${itemName(k)}: <b>${G.bag[k] || 0} of ${q.bring[k]}</b>`, Object.keys(q.bring).filter(k => has(k, q.bring[k])).length / Object.keys(q.bring).length]; } if (q.mend) { const k = lacks(MEND); return k ? [`${itemName(k)}: <b>${G.bag[k] || 0} of ${MEND[k]}</b>`, .3] : ['Mend the broken house', .7]; }
   return [q.to ? `Go to <b>${folkOf(q.to).name}</b>` : q.find ? `Find: <b>${itemName(q.find[0])}</b>` : q.title, .3];
@@ -242,7 +243,7 @@ function worldAct() {
   for (const o of a.homes) { if (G.broken.includes(o.id)) { const k = lacks(MEND); add(o.x, 90, k ? 'Look at the broken house' : 'Mend the house', k ? () => toast(`To mend it you need a hammer, 3 wood and 2 nails. You still need: ${itemName(k).toLowerCase()}.`, 6) : () => mendHouse(o.id), -20); } if (SHOPS[o.id]) add(o.x, 60, shut(o.id) ? `${SHOPS[o.id].name}: closed` : `Go into the ${SHOPS[o.id].name.toLowerCase()}`, shut(o.id) ? () => toast('The shop is shut for the night. Come back in the morning.', 4) : () => goShop(o.id)); }
   for (const x of a.signs) add(x, 80, 'Look at the map and go', () => openMap(true)); if (a.board) add(a.board, 80, 'Look for a job', () => openShop('board')); a.trees.forEach((x, i) => { if (!(G.got[G.area] || []).includes(`t${i}`)) add(x, 60, 'Chop wood', () => chop(i, x)); });
   if (G.area === 'town') { add(HOME, 50, 'Go inside', () => goIn()); if (G.wear) add(fixX(), 60, 'Mend your house', mendAct); if (phase() === 'day' || G.step === 'feed') add(MARKET, 100, 'Buy food', () => openShop('food')); }
-  list.sort((p, q) => p[0] - q[0]); if (list.length) return list[0][1]; const k = bestFood(); return G.food < 35 && k ? { label: `Eat ${itemName(k).toLowerCase()}`, run: () => eatItem(k) } : null;
+  const s = soupAct(); if (s) return s; list.sort((p, q) => p[0] - q[0]); if (list.length) return list[0][1]; const k = bestFood(); if (G.food < 35 && k) return { label: `Eat ${itemName(k).toLowerCase()}`, run: () => eatItem(k) }; return petNews() ? { label: `Read the book of your ${petName()}`, run: readNote } : null;
 }
 const bestFood = () => Object.keys(FOODS).filter(k => has(k) && FOODS[k].bit === 1 && !Object.keys(G.q).some(id => active(id) && QUESTS[id].bring?.[k])).sort((a, b) => FOODS[a].fill - FOODS[b].fill)[0];
 function eatItem(k) { if (!has(k)) return; useItems({ [k]: 1 }); G.food = min(100, G.food + FOODS[k].fill); G.starve = 0; if (G.hero.hp < maxHp()) G.hero.hp++; if (G.inside === 'home' && G.step === 'feed') { G.ate |= FOODS[k].bit; checkFed(); } munch(G.hero, [k]); word(G.hero.x, G.hero.y - 118, 'Yum!'); }
@@ -250,12 +251,12 @@ function eatItem(k) { if (!has(k)) return; useItems({ [k]: 1 }); G.food = min(10
 /* ---------- talking to people ---------- */
 let chatOptions = [];
 function chat(who, look, text, options) {
-  setMode('chat'); $('chatName').textContent = who; $('chatText').textContent = text; const c = $('chatFace').getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 220, 220); c.setTransform(3, 0, 0, 3, 104, look.mon ? 262 : 312); if (look.mon) { c.scale(.82, .82); drawFriendly(c, look, 0, 0); } else drawPerson(c, look, { ...idlePose(1), mood: 'happy' });
+  setMode('chat'); $('chatName').textContent = who; $('chatText').textContent = text; const c = $('chatFace').getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 220, 220); c.setTransform(3, 0, 0, 3, 104, look.mon ? 262 : 312); if (look.mon) { c.scale(.82, .82); drawFriendly(c, look, 0, 0); } else if (look.pet) { c.translate(-6, -14); c.scale(.92, .92); drawPet(c, look.pet, 0, false, 'happy', 0, 1); c.translate(14, -8); drawBook(c); } else drawPerson(c, look, { ...idlePose(1), mood: 'happy' });
   chatOptions = options; $('chatRow').replaceChildren(...options.map(([label, f], i) => { const b = document.createElement('button'); b.className = i ? '' : 'big'; b.textContent = label; b.onclick = () => pickChat(i); return b; })); speak(text);
 }
 function pickChat(i) { const o = chatOptions[i]; if (!o || mode !== 'chat') return; if (canTalk) speechSynthesis.cancel(); setMode('play'); o[1]?.(); }
 function talk(n) {
-  const say = (text, options) => chat(n.name, n.look, text, options || [['Bye!']]);
+  if (soupTalk(n)) return; const say = (text, options) => chat(n.name, n.look, text, options || [['Bye!']]);
   const post = Object.keys(QUESTS).find(id => QUESTS[id].to === n.id && active(id)); if (post) return say(QUESTS[post].there, [['Hooray!', () => finish(post)]]);
   const ready = Object.keys(QUESTS).find(id => QUESTS[id].who === n.id && isReady(id)); if (ready) return say(QUESTS[ready].thanks, [['Hooray!', () => { finish(ready); if (ready === 'm1') talk(n); }]]);
   const next = offered(n); if (next) return say(QUESTS[next].ask, [['Yes, I will help!', () => accept(next)], ['Not now']]);
@@ -282,7 +283,8 @@ function openShop(kind) {
     const keys = Object.keys(G.bag).filter(k => has(k)); if (!keys.length) head('Your bag is empty. Look for berries, apples and mushrooms!'); for (const k of keys.sort((a, b) => !!FOODS[b] - !!FOODS[a])) { const f = FOODS[k]; thing(k, `You have ${G.bag[k]}.${canSell(k) && !f ? ' You can sell or swap it.' : ''}`, 0, '', f ? () => { eatItem(k); G.hero.eat = null; } : null, 'Eat it'); }
   } else if (kind === 'quests') {
     const on = Object.keys(G.q).filter(active), fin = Object.keys(G.q).filter(done).length; head(`${fin} mission${fin === 1 ? '' : 's'} done. Map pieces: ${pieces()} of 5.`); 
-    for (const id of on) { const q = QUESTS[id], c = card(q.title, questText(id)[0].replace(/<[^>]*>/g, ''), 0, G.track === id ? 'The arrow shows this' : '', () => { G.track = id; }, 'Show me the way'); const n = q.who && folkOf(q.who); if (n) { c.scale(.62, .62); c.translate(0, 52); n.look.mon ? drawFriendly(c, n.look, 0, 0) : drawPerson(c, n.look, idlePose(0)); } else drawItem(c, 'piece'); }
+    for (const id of on) { const q = QUESTS[id], c = card(q.title, id === 'soup' ? `${questText(id)[0].replace(/<[^>]*>/g, '')}. ${soupList()}` : questText(id)[0].replace(/<[^>]*>/g, ''), 0, G.track === id ? 'The arrow shows this' : '', () => { G.track = id; }, 'Show me the way'); const n = q.who && folkOf(q.who); if (n) { c.scale(.62, .62); c.translate(0, 52); n.look.mon ? drawFriendly(c, n.look, 0, 0) : drawPerson(c, n.look, idlePose(0)); } else if (id === 'soup') { c.translate(0, 30); drawPot(c, 1, false); } else drawItem(c, 'piece'); }
+    if (petNews()) { head('Your pet has an idea'); const c = card('Midnight Soup', `Your ${petName()} wrote something in its little book.`, 0, '', readNote, 'Read it'); c.scale(1.7, 1.7); drawBook(c); }
     const fresh = allNext(); if (fresh.length) head('Who needs help'); for (const id of fresh) { const n = folkOf(QUESTS[id].who), c = card(n.name, `Go to: ${AREAS[n.area].name}`, 0, G.track === id ? 'The arrow shows this' : '', () => { G.track = id; }, 'Show me the way'); c.scale(.62, .62); c.translate(0, 52); n.look.mon ? drawFriendly(c, n.look, 0, 0) : drawPerson(c, n.look, idlePose(0)); }
   } else if (kind === 'board') {
     const now = G.jobs.findIndex(j => !j.done); head(now < 0 ? 'All jobs are done. Come back tomorrow!' : `Job ${now + 1} of ${G.jobs.length}`); G.jobs.filter((j, i) => j.done || i === now).forEach(j => thing(j.k, j.done ? 'Thank you!' : `Bring ${many(j.k, j.n)}. You have ${G.bag[j.k] || 0}.`, 0, j.done ? 'Done today' : has(j.k, j.n) ? '' : `Pays ${j.pay} coins`, () => { useItems({ [j.k]: j.n }); j.done = true; G.coins += j.pay; }, `Give, and get ${j.pay} coins`));
@@ -326,6 +328,7 @@ function drawHomes(spr, vis, lamp) {
   const a = AREAS[AREA]; for (const o of a.homes) if (vis(o.x, 420)) { spr(homeSprite(o), o.x); if (playing() && G.broken.includes(o.id)) { stamp(fg, brokenSprite(), o.x); if (Math.random() < .04) burst(o.x + (Math.random() - .5) * 120, -90, 1, ['#d8cfe8'], 40, false); } }
 }
 function drawThings(spr, vis, orb, at) {
+  drawSoup(vis, orb, at);
   const a = AREAS[AREA], got = G.got[AREA] || [], glow = .5 + .5 * sin(time * 3); for (const x of a.signs) if (vis(x)) spr(propSprite('sign'), x); if (a.board && vis(a.board)) spr(propSprite('board'), a.board);
   a.trees.forEach((x, i) => { if (!vis(x)) return; if (got.includes(`t${i}`)) return spr(propSprite('stump'), x); const c = G.chop, hit = c && c.i === i && c.a === AREA && c.t > 0 ? sin((c.t -= .016) * 60) * .03 : 0; fg.save(); fg.translate(x, 0); fg.scale(.78, .78); stamp(fg, propSprite(i % 2 ? 'oak' : 'pine', i % 3), 0, 0, 1, sin(time * .9 + x) * .012 + hit); fg.restore(); at(x + 32, -14, 1, .8, () => drawItem(fg, 'wood')); });
   a.picks.forEach(([k, x, y], i) => { if (got.includes(i) || !vis(x)) return; const hang = k === 'apple'; if (!hang && y === 0 && ['berries', 'crystal'].includes(k)) stamp(fg, propSprite(k === 'berries' ? 'bush' : 'rock', 0), x, 2, .6, 0, .6); stamp(fg, itemSprite(k), x, -y - 18 + (hang ? sin(time * 2 + x) * 2 : abs(sin(time * 2.4 + x)) * -5), .92, 0, .92); orb(gw, x, -y - 18, 40, k === 'crystal' ? '#5df2d6' : '#ffe27a', .22 + glow * .18); });

@@ -2,7 +2,7 @@
 // Two players on two devices. PeerJS introduces the devices to each other by room code; after that they
 // talk directly. Each device runs its own hero, pet, coins and shop. The device that opened the room (the
 // host) runs the zombies. Rescues, feeding and scenes are shared as events.
-const ROOM_ID = 'zmb-rescue-3k7-', LETTERS = 'BCDFGHJKMNPQRSTVWXZ', STEPS = ['', 'feed', 'bed', 'look', 'fight', 'free', 'run', 'peace'], FOE_KINDS = ['plain', 'quick', 'big', 'blob', 'furry', 'bat', 'beast', 'wizard'], Z_STATES = ['walk', 'wind', 'stun'];
+const ROOM_ID = 'zmb-rescue-3k7-', LETTERS = 'BCDFGHJKMNPQRSTVWXZ', STEPS = ['', 'feed', 'bed', 'look', 'fight', 'free', 'run', 'peace'], FOE_KINDS = ['plain', 'quick', 'big', 'blob', 'furry', 'bat', 'beast', 'wizard', 'king', 'slime'], Z_STATES = ['walk', 'wind', 'stun'];
 const net = { peer: null, conn: null, on: false, guest: false, code: '', want: '', last: 0, sent: 0, n: 0, quiet: false };
 let mate = null; // your friend: { name, look, kind, hero, pet, inside, busy, ate, bag, trail, say }
 
@@ -103,6 +103,7 @@ const HEAR = {
   shot(m) { if (!mate || !mateHere() || mate.inside || G.inside) return; G.shots.push({ x: num(m.x, 0, 9999), y: num(m.y, -900, 100), vx: num(m.vx, -900, 900), vy: num(m.vy, -900, 900), kind: pick(['star', 'magic', 'bone', 'shoe', 'bubble', 'boom'], m.s), dmg: 0, t: 1.1, ghost: true }); },
   save(m) { const p = G.people[m.id]; if (mate && p && p.state === 'hiding') rescue(p, true); },
   q(m) { if (!mate || !Object.hasOwn(QUESTS, m.id)) return; if (m.s === 1) accept(m.id, true); else if (m.s === 2) finish(m.id, true); },
+  soup(m) { if (mate) soupStep(num(m.n, 0, SOUP.cook) | 0, true); },
   found(m) { const f = Object.hasOwn(QUESTS, m.id) && QUESTS[m.id].find; if (!mate || !f || !active(m.id) || has(f[0])) return; addItem(f[0]); toast(`${mate.name} found it! Take it back to ${folkOf(QUESTS[m.id].who).name}.`, 5); store(); }, // either of you can hand it in
   mend(m) { if (mate && G.broken.includes(m.id)) mendHouse(m.id, true); },
   fix(m) { if (!mate) return; fixed(num(m.n, 0, WEAR_MAX) | 0); toast(`${mate.name} mended your house: ${strength()}%.`, 4); store(); }, held() { if (mate && keeper() && phase() === 'night') holdNight(); },

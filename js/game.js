@@ -38,7 +38,7 @@ function newGame(s = {}) {
   Object.assign(g, { zombies: [], folk: [], bolts: [], boss: null, kos: 0, shots: [], drops: [], bits: [], words: [], trail: [], cine: null, scene: null, inside: false, act: null, say: null, shake: 0, run: null }); return g;
 }
 function makeZombie({ x, kind }, id) {
-  const K = { plain: [4, 78, 1], quick: [3, 132, .86], big: [12, 52, 1.36], king: [170, 62, 1.85], blob: [5, 92, 1.08], furry: [9, 66, 1.28], bat: [3, 122, .95], beast: [130, 66, 1.95], wizard: [60, 0, 1.12] }[kind], boss = ['king', 'beast', 'wizard'].includes(kind), mon = kind === 'wizard' ? ['#8aff9a'] : MONSTER_COLS[kind];
+  const K = { plain: [4, 78, 1], quick: [3, 132, .86], big: [12, 52, 1.36], king: [34, 56, 1.85], slime: [38, 60, 1.95], blob: [5, 92, 1.08], furry: [9, 66, 1.28], bat: [3, 122, .95], beast: [130, 66, 1.95], wizard: [60, 0, 1.12] }[kind], boss = ['king', 'slime', 'beast', 'wizard'].includes(kind), mon = kind === 'wizard' ? ['#8aff9a'] : MONSTER_COLS[kind];
   // Every day is a little tougher, to keep up with your upgrades.
   if (!boss) K[0] = Math.round(K[0] * (id < FOES2.length ? 2.4 : .75 + min((G?.day || 1) - 1, 8) * .25));
   return { id, kind, boss, mon: mon && mon[id % mon.length], x, hx: x, y: 0, vx: 0, vy: 0, w: 32, h: 88, hp: K[0], max: K[0], speed: K[1], size: K[2], face: -1, state: 'walk', t: 0, rest: 0, ph: id * 2, flash: 0, wander: id % 2 ? 1 : -1, look: zombieLook(id, kind === 'king'), seed: id * 1.7 };
@@ -207,7 +207,7 @@ function knock(z, dir) {
   z.state = 'ko'; z.t = 3; z.pose = from(KO_POSES, Math.random); z.vx = dir * 130; z.vy = -560; if (G.step === 'fight') G.beaten.push(z.id); G.kos++; for (const id in QUESTS) if (QUESTS[id].beat && active(id) && ++G.q[id].n === QUESTS[id].beat) toast(`You did it! Go back to ${folkOf(QUESTS[id].who).name}.`, 5); if (z.kind === 'wizard') G.after = 2.2; sfx.ko(); word(z.x, z.y - 110 * z.size, from(['POW!', 'BONK!', 'SPLAT!', 'WHOOPS!', 'BOP!'], Math.random));
   const pay = COIN[G.house - 1] * (z.boss ? 5 : 1); if (G.inside || abs(z.x - G.hero.x) > 1400) G.coins += pay; else for (let i = 0; i < 5; i++) G.drops.push({ x: z.x, y: z.y - 40, vx: (Math.random() - .5) * 340, vy: -260 - Math.random() * 280, val: pay / 5, t: 0 });
   if (G.kos % 4 === 0) { const e = G.hero.hp < maxHp() ? G.hero : G.petE.hp > 0 && G.petE.hp < PET_LIVES ? G.petE : null; if (e) { e.hp++; word(e.x, e.y - 125, '+1 heart', '#ff9ec0'); } }
-  if (z.night && G.area === 'town') { if (keeper()) holdNight(); else if (!mateHere()) share({ k: 'held' }); }
+  soupKnock(z); if (z.night && G.area === 'town') { if (keeper()) holdNight(); else if (!mateHere()) share({ k: 'held' }); }
   const n = left(); if (G.step === 'fight' && n && n % 5 === 0) toast(`${n} left!`, 2.5);
 }
 function hurt(e, n = 1, soft) {
@@ -235,7 +235,7 @@ function updateZombie(z, dt) {
   if (slave()) { if (Number.isFinite(z.tx)) { const k = min(1, dt * 14); z.x += (z.tx - z.x) * k; z.y += (z.ty - z.y) * k; z.vy = 0; z.ph += (z.tph - z.ph) * k; } return true; }
   if (z.state === 'stun') { z.x += z.vx * dt; if ((z.t -= dt) <= 0) z.state = 'walk'; return true; } if (z.kind === 'wizard') { wizardAI(z, dt); return true; }
   const T = targets().sort((a, b) => abs(a.x - z.x) - abs(b.x - z.x))[0], dx = T ? T.x - z.x : 1e6, d = abs(dx), prey = reachable().filter(e => e.hp > 0 && abs(e.x - z.x) < 30 + 16 * z.size && abs(e.y - z.y) < 56 * z.size && e.inv <= 0);
-  if (z.state === 'wind') { if ((z.t -= dt) <= 0) { z.state = 'walk'; z.rest = .9; prey.forEach(strike); } return true; }
+  if (z.state === 'wind') { if ((z.t -= dt) <= 0) { z.state = 'walk'; z.rest = z.kind === 'king' || z.kind === 'slime' ? 2.2 : .9; prey.forEach(strike); } return true; }
   z.rest = max(0, z.rest - dt); if (prey.length && !z.rest && winding() < (mate ? 3 : 2)) { z.state = 'wind'; z.t = .42; z.face = Math.sign(prey[0].x - z.x) || 1; return true; }
   const home = z.night && G.area === 'town', chase = d < (z.boss ? 520 : z.night ? 950 : 310), low = AREAS[G.area].safe || 60, edge = home ? min(low, wallX()) : low; let dir;
   if (home && (!chase || d > 260 && z.x < wallX() + 130) && bangWall(z, dt)) return true;
@@ -287,7 +287,7 @@ function update(dt) {
   if (!G.inside || net.on) G.zombies = G.zombies.filter(z => updateZombie(z, dt)); if (!running()) return;
   G.shots = G.shots.filter(s => { s.t -= dt; if (s.kind === 'boom') { s.d ??= Math.sign(s.vx) || 1; const out = s.vx * s.d > 0; s.vx -= s.d * 1500 * dt; if (out && s.vx * s.d <= 0) s.seen = null; } s.x += s.vx * dt; s.y += s.vy * dt; if (!['bone', 'shoe', 'boom', 'bubble'].includes(s.kind) && Math.random() < dt * 60) G.bits.push({ x: s.x, y: s.y, vx: 0, vy: 0, r: 3, col: from(MAGIC, Math.random), t: .5, glow: true, grav: 60 }); const z = G.zombies.find(z => z.state !== 'ko' && !s.seen?.includes(z.id) && abs(z.x - s.x) < 24 * z.size && s.y > z.y - 104 * z.size && s.y < z.y + 4); if (z) { burst(s.x, s.y, 12, MAGIC, 240); if (!s.ghost) hit(z, s.dmg, Math.sign(s.vx) || 1, s.kind === 'bubble'); if (s.kind !== 'boom') return false; (s.seen ||= []).push(z.id); } return s.t > 0; });
   G.drops = G.drops.filter(c => { c.t += dt; if (c.t < .7) { c.vy += 1500 * dt; c.x += c.vx * dt; c.y = min(-8, c.y + c.vy * dt); return true; } const dx = h.x - c.x, dy = h.y - 46 - c.y, d = Math.hypot(dx, dy); if (d < 36) { G.coins += c.val; sfx.coin(); burst(h.x, h.y - 50, 3, GOLD, 120); return false; } const v = min(d / dt, 480 + c.t * 520); c.x += dx / d * v * dt; c.y += dy / d * v * dt; return true; });
-  if (!G.zombies.length && G.step === 'fight' && (!G.inside || net.on)) fightWon(); updateWorld(dt); updateDefence(dt); if (!running()) return; if (G.inside === 'home') updateRoom(dt); G.act = findAct();
+  if (!G.zombies.length && G.step === 'fight' && (!G.inside || net.on)) fightWon(); updateWorld(dt); updateDefence(dt); updateSoup(dt); if (!running()) return; if (G.inside === 'home') updateRoom(dt); G.act = findAct();
   if (!G.inside) for (const p of G.people) if (p.state === 'hiding' && p.area === G.area && abs(p.x - h.x) < 50 && abs(p.y - h.y) < 60) { share({ k: 'save', id: p.id }); rescue(p); if (mode !== 'play') return; }
   if (h.x > SEA0 - 500 && h.x < SEA1) once('sea', 'The water! Jump from pad to pad with J.', 5); if (G.house < 5 && G.coins >= HOUSE_COST[G.house]) once('up' + G.house, 'You can make your house bigger! Press Q.', 6);
 }
@@ -360,7 +360,7 @@ function render(dt) {
   for (const s of G.shots) { fg.save(); fg.translate(s.x, s.y); if (s.kind === 'bone' || s.kind === 'shoe') { fg.rotate(time * 16); s.kind === 'bone' ? drawBone(fg, .9) : drawShoe(fg); lamp(s.x, s.y, 60, '#ffe27a', .6); } else if (s.kind === 'boom') { fg.rotate(time * 22); drawBoomerang(fg); lamp(s.x, s.y, 80, '#ffb04a', .6); } else if (s.kind === 'bubble') { drawBubble(fg, 15 + sin(time * 12) * 1.5); lamp(s.x, s.y, 90, '#8fe8ff', .6); } else { star(fg, 0, 0, 11, time * 9); paint(fg, '#ffe27a', -10, -10, 20, 20, 1.4); lamp(s.x, s.y, 120, '#ffd86a'); } fg.restore(); }
   for (const c of G.drops) { oval(fg, c.x, c.y, 9 * abs(cos(c.t * 6)) + 1.5, 9.5); paint(fg, '#ffc93a', c.x - 9, c.y - 9, 18, 18, 1.8); orb(gw, c.x, c.y, 26, '#ffc93a', .5); }
   for (const b of G.bits) { const a = min(1, b.t * 2.4); if (b.glow) { orb(gw, b.x, b.y, b.r * 3, b.col, a * .6); gw.globalAlpha = a * .8; circ(gw, b.x, b.y, b.r * .55); fill(gw, b.col); } else { fg.globalAlpha = a * .8; circ(fg, b.x, b.y, b.r); fill(fg, b.col); } } fg.globalAlpha = 1;
-  FRONT.forEach(prop);
+  FRONT.forEach(prop); if (!making && !show) drawSlime(vis, orb, at);
   // fireflies by night, golden dust by day, and drifting leaves
   for (let i = 0; i < 46; i++) { const q = rng(i + 1), sx = q() * 2400, x = L + (((sx + sin(time * .4 + i) * 60 + time * (day > .5 ? 14 : 4) - L) % 2400) + 2400) % 2400, y = -30 - q() * 330 + sin(time * .7 + i * 2) * 26; orb(gw, x, y, (day > .5 ? 8 : 13), day > .5 ? '#ffe2a0' : i % 3 ? '#d8ff8a' : '#8affea', (.3 + .7 * abs(sin(time * (.8 + q()) + i))) * (day > .5 ? .45 : .9)); }
   if (!overSea(cam.x)) for (let i = 0; i < 9; i++) { const q = (time * .07 + i / 9) % 1, x = L + ((i * 397 + time * 40) % (vw * 2)), y = -430 + q * 430; fg.save(); fg.translate(x + sin(time * 1.5 + i) * 30, y); fg.rotate(time * 2 + i); oval(fg, 0, 0, 6, 2.6); fill(fg, ['#8fd46a', '#ffb04a', '#c08aff'][i % 3]); fg.restore(); }
@@ -388,7 +388,7 @@ function drawHero(e, L, at, shadow, won, making) {
 function drawZombie(z, at, shadow, orb, lamp) {
   const s = z.size;
   if (z.state === 'ko') {
-    const air = z.y < -2 && z.t > 2.2; if (z.t < .7) fg.globalAlpha = z.t / .7; at(z.x, z.y, z.face, s, () => { if (air) { fg.translate(0, -44); fg.rotate(z.t * 17); fg.translate(0, 44); } if (z.mon) { if (!air && z.kind !== 'wizard') { fg.translate(0, z.kind === 'blob' ? -72 : -88); fg.rotate(PI); } drawMonster(fg, z.kind, z.mon, 0, time, 'ko'); } else drawPerson(fg, z.look, z.pose); }); fg.globalAlpha = 1;
+    const air = z.y < -2 && z.t > 2.2; if (z.t < .7) fg.globalAlpha = z.t / .7; at(z.x, z.y, z.face, s, () => { if (air) { fg.translate(0, -44); fg.rotate(z.t * 17); fg.translate(0, 44); } if (z.mon) { if (!air && z.kind !== 'wizard') { fg.translate(0, ['blob', 'slime'].includes(z.kind) ? -72 : -88); fg.rotate(PI); } drawMonster(fg, z.kind, z.mon, 0, time, 'ko'); } else drawPerson(fg, z.look, z.pose); }); fg.globalAlpha = 1;
     if (!air && z.t > .7) for (let i = 0; i < 4; i++) { const a = time * 4 + i * PI / 2, x = z.x + cos(a) * 38 * s, y = z.y - 116 * s + sin(a) * 9; star(fg, x, y, 8, a); paint(fg, '#ffe27a', x - 8, y - 8, 16, 16, 1.4); orb(gw, x, y, 24, '#ffe27a', .6); } return;
   }
   const p = zombiePose(z.ph, time + z.seed); if (z.state === 'wind') { p.la = [2.5, 2.9]; p.ra = [2.7, 3.1]; p.tilt = -.3; } if (z.state === 'stun') { p.tilt = -.5; p.la = [-1.9, -2.3]; p.ra = [2.2, 2.6]; }
@@ -411,7 +411,7 @@ function goalSpot() {
   if (G.run) return null;
   const h = G.hero, nearest = (list, name) => { const t = [...list].sort((a, b) => abs(a.x - h.x) - abs(b.x - h.x))[0]; return t && { x: t.x, name: name || t.name }; }, shop = stillToBuy(1) + stillToBuy(2) > 0, late = phase() === 'night' && !frozen();
   if (!done(G.track) && !(G.track === 'm1' || G.q[G.track] || PIECES.includes(G.track) || allNext().includes(G.track))) G.track = nextMain(); if (done(G.track)) G.track = nextMain();
-  if (G.inside === 'home') return G.step === 'feed' ? (canTake(3 & ~G.ate) ? nearest(saved().filter(p => needs(p))) : nearest(saved().filter(p => canTake(needs(p)))) || (shop ? { x: DOOR, name: 'Door' } : null)) : G.step === 'bed' || late ? { x: BED, name: 'Your bed' } : G.step === 'look' ? nearest(WINDOWS.map(x => ({ x })), 'Window') : { x: DOOR, name: 'Door' };
+  if (G.inside === 'home') return G.step === 'feed' ? (canTake(3 & ~G.ate) ? nearest(saved().filter(p => needs(p))) : nearest(saved().filter(p => canTake(needs(p)))) || (shop ? { x: DOOR, name: 'Door' } : null)) : G.track === 'soup' && soupAt() === SOUP.cook && G.step !== 'bed' && G.step !== 'look' && G.step !== 'fight' ? { x: FIRE, name: 'The fire' } : G.step === 'bed' || late ? { x: BED, name: 'Your bed' } : G.step === 'look' ? nearest(WINDOWS.map(x => ({ x })), 'Window') : { x: DOOR, name: 'Door' };
   let T = ['feed', 'bed'].includes(G.step) ? { area: 'town', x: G.step === 'feed' && shop ? MARKET : HOME, name: G.step === 'feed' && shop ? 'Market' : 'Your house' } : G.step === 'fight' ? { area: 'town', ...nearest(G.zombies.filter(z => z.state !== 'ko'), 'Monsters') } : questSpot(G.track);
   if (G.inside) return T?.shop === G.inside ? { x: COUNTER, name: SHOPS[G.inside].keeper[0] } : { x: SHOP_DOOR, name: 'Door' };
   if (T && T.area !== G.area) T = { ...nearest(AREAS[G.area].signs.map(x => ({ x }))), name: AREAS[T.area].name }; return T && Number.isFinite(T.x) ? T : null;

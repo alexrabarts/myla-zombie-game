@@ -48,3 +48,10 @@ House, weapons and armour (25 December 2026): "every night the zombies should da
 - Even with every guard a night costs `NIGHT_LEAST`, because the brief says every night.
 - `worksSprite()` keeps one picture of the damage and the guards, and paints it again when they change. Do not give each state its own sprite: a tablet runs out of memory.
 - A weapon with `shot` shoots; one with `reach` swings. A new kind of shot also needs a place in the `shot` list in `js/net.js` and in the drawing of shots in `render`.
+
+Midnight Soup (25 December 2026): "your pet in the game writes down the mission". The brief gave the steps (Hazel and two apples, the Zombie King and four carrots, Bea and fruit and vegetables, the slime blobs and their king). The hungry zombies, the soup and the pot next to the house are the added story.
+- `G.q.soup.n` is the step, and the names are in `SOUP`. It only goes up (`soupStep`), so two players can never undo each other. It travels as `soup`.
+- The apples, carrots and slime are never put in the bag. They are food or goods there, and a player who eats or sells one would be stuck.
+- The kings and the blobs come from `updateSoup()`, on the device that runs the zombies. They come back until they are beaten. `tired` keeps the hearts a king had left, so each try helps. The first version had 60 hearts and no memory, and four of the five test games could not finish it early.
+- Bea lives in the town. She is in the Elf Woods only during her step (the getters in `FOLK`), so her own mission stays in the town.
+- `FOE_KINDS` in `js/net.js` is a list of positions: add a new kind at the end.

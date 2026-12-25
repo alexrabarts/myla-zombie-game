@@ -23,7 +23,7 @@ const noGuards = () => ({ shutters: 0, door: 0, fence: 0, cannon: 0 }), calmNigh
 const cleanGuard = g => Object.fromEntries(Object.keys(GUARDS).map(k => [k, floor(clamp(Number(g?.[k]) || 0, 0, GUARDS[k].costs.length))]));
 const bestGuard = (a, b) => { a = cleanGuard(a); b = cleanGuard(b); for (const k in a) a[k] = max(a[k], b[k]); return a; };
 const strength = () => 100 - G.wear, keeper = () => !(net.guest && mate); // the host keeps the count of the damage
-const nightHurt = () => max(NIGHT_LEAST, NIGHT_HURT - Object.keys(GUARDS).reduce((n, k) => n + G.guard[k] * GUARDS[k].block, 0) - G.night.held);
+const nightHurt = () => max(NIGHT_LEAST, NIGHT_HURT - Object.keys(GUARDS).reduce((n, k) => n + G.guard[k] * GUARDS[k].block, 0) - (done('soup') ? SOUP_HELPS : 0) - G.night.held);
 const wallX = () => HOME + HOUSES[G.house - 1].w / 2 + (HOUSES[G.house - 1].towers ? 40 : 0) + 24, fixX = () => HOME + HOUSES[G.house - 1].w / 2 - 6;
 // k is how much of the night is over. The damage comes in a few bangs, and the morning brings the rest.
 function wearNight(k, quiet) { const n = Math.round(nightHurt() * k) - G.night.hit; if (n < (k === 1 ? 1 : 5)) return; G.night.hit += n; G.wear = min(WEAR_MAX, G.wear + n); if (!quiet) thump(); }
@@ -42,7 +42,8 @@ function mendAct() { const k = lacks(FIX); if (k) return toast(`To mend your hou
 // Zombies with nobody to chase go to the house and bang on it.
 function bangWall(z, dt) {
   const x = wallX() + z.id % 4 * 22; z.hx = x; if (abs(z.x - x) > 14) return false; z.face = -1; z.vx = 0; z.bang = (z.bang ?? .4) - dt; if (z.bang > 0) return true;
-  z.bang = 1 + z.id % 5 * .12; z.vy = -190; G.thud = max(G.thud || 0, .22); beep(130, 60, .12, 'square', .03); burst(wallX() - 14, -40 - Math.random() * 50, 4, ['#c98f58', '#8a5a3e'], 180, false);
+  z.bang = 1 + z.id % 5 * .12; z.vy = -190; G.thud = max(G.thud || 0, .22); beep(130, 60, .12, 'square', .03); if (done('soup') && Math.random() < .5) { word(z.x, -120 * z.size, 'Yum!', '#a8ff6a'); return true; }
+  burst(wallX() - 14, -40 - Math.random() * 50, 4, ['#c98f58', '#8a5a3e'], 180, false);
   if (G.guard.fence) { word(z.x, -120 * z.size, 'BOING!', '#7df0c0'); hit(z, G.guard.fence, 1); } return true;
 }
 let cannonT = 0;

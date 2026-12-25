@@ -92,6 +92,7 @@ function findAct() {
   if (near(DOOR, 50)) return { label: 'Go outside', run: goOut };
   const p = saved().filter(p => near(p.x, 58) && canTake(needs(p))).sort((a, b) => abs(a.x - h.x) - abs(b.x - h.x))[0]; if (p) return { label: `Feed ${p.name}`, run: () => feed(p) };
   if (G.step === 'bed' && near(BED, 90)) return { label: 'Start the sleepover', run: () => startScene('sleep') }; if (near(BED, 90) && phase() !== 'day' && !frozen()) return { label: 'Sleep until morning', run: () => sleepNow() };
+  const cook = cookAct(); if (cook) return cook;
   if (canTake(3 & ~G.ate) || (inBag(3) && h.hp < maxHp())) return { label: 'Eat and drink', run: eatNow }; return null;
 }
 
@@ -140,6 +141,7 @@ function drawRoom(level, { orb, lamp, at, shadow, L, R }) {
   // morning or moonlight falls in through the windows
   for (const x of WINDOWS) { gw.globalAlpha = .1 + .12 * clamp(dawn * 1.4); const g = gw.createLinearGradient(0, -230, 0, 20); g.addColorStop(0, dawn < .3 ? '#8fb4ff' : '#ffd9a0'); g.addColorStop(1, '#ffd9a000'); gw.fillStyle = g; poly(gw, [[x - 62, -230], [x + 62, -230], [x + 130, 30], [x - 10, 30]]); gw.fill(); orb(li, x, -120, 260, dawn < .3 ? '#5a78d8' : '#ffe0b0', .35); }
   const on = .15 + .85 * roomLight; for (const [x, y, r, col] of S.lights) { orb(li, x, y, r * 1.5, col, .5 * on); orb(gw, x, y, r * .4, col, .4 * roomLight); }
+  if (soupAt() === SOUP.cook) { at(FIRE, -30, 1, .8, () => drawPot(fg, time)); badge(FIRE, -170 + sin(time * 4) * 4, true); }
   for (let i = 0; i < 5; i++) { const f = sin(time * (9 + i) + i * 2), x = 540 + i * 13, h = 26 + 14 * sin(i * 1.3 + 1) + f * 6; soft(fg, [[x - 9, -8], [x - 7, -h * .6], [x + f * 3, -h - 8], [x + 8, -h * .5], [x + 9, -8]]); fill(fg, ['#ff6a2e', '#ffb03a', '#ffe27a', '#ffb03a', '#ff6a2e'][i]); } orb(li, 566, -30, 330 + sin(time * 9) * 12, '#ff9a4a', .7); orb(gw, 566, -34, 110 + sin(time * 11) * 6, '#ff8a3a', .5);
   line(fg, '#4a3f73', 1.6, BULBS.map(p => p)); BULBS.forEach(([x, y], i) => { const col = PARTY[i % 6], a = .6 + .4 * sin(time * 2 + i * 1.7); circ(fg, x, y + 5, 4); fill(fg, col); orb(gw, x, y + 5, 22, col, a * .7); orb(li, x, y + 5, 70, col, a * .35); });
   const lying = { ...KO_POSES[2], la: [-.3, -.2], ra: [.3, .2], ll: [0, 0], rl: [.1, .1], mood: 'ok', blink: true }, breathe = i => 1 + sin(time * 1.8 + i) * .05;

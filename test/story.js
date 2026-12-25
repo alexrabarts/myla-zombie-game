@@ -27,7 +27,7 @@ async () => {
     if (SHOPS[kind]) { const q = QUESTS[G.track], k = q && lacks(q.bring || (q.mend ? MEND : {})), b = k && find(itemName(k), 'coins'); if (b && !b.disabled) return b.click(); const s = k && cards.map(c => c.querySelector('button')).find(b => b?.textContent.startsWith('Sell for') && !b.disabled); if (s && b && !b.textContent.includes('Sold')) { o.sold = (o.sold || 0) + 1; return s.click(); } }
     press('n');
   };
-  const side = Object.keys(QUESTS).filter(id => QUESTS[id].who && !MAIN.includes(id));
+  const side = ['soup', ...Object.keys(QUESTS).filter(id => QUESTS[id].who && !MAIN.includes(id))];
   for (const pet of ['bunny', 'cat', 'dog', 'horse', 'seal']) {
     petPick = pet; G = newGame(); start({}); const o = { pet, t: 0, dead: 0, revives: 0, trips: 0, wait: 0, low: 100, when: {} }; let down = false, still = 0, last = '', tripFor = '', ids = side.slice(); const mark = k => { o.when[k] ??= Math.round(o.t); };
     while (o.t < 7200) {
@@ -47,7 +47,7 @@ async () => {
           let T = G.step === 'peace' && !G.inside && !G.q[ids[0]] ? questSpot(ids[0]) : goalSpot(); if (T?.area && T.area !== G.area) T = { x: AREAS[G.area].signs.slice().sort((a, b) => Math.abs(a - h.x) - Math.abs(b - h.x))[0] };
           if (G.food < 30 && bestFood() && !G.inside) { eatItem(bestFood()); o.ate = (o.ate || 0) + 1; }
           else if (G.food < 30 && G.area === 'town' && !G.inside && phase() === 'day' && G.coins > 8 && !frozen()) T = { x: MARKET };
-          if (T) { if (walk(o, T.x)) { h.vx = 0; const a = G.act; if (a && !a.label.includes('closed')) { if (!/Eat|Look at the broken/.test(a.label) || G.step === 'feed') press('e'); } else o.wait += D; } }
+          if (/^Read the book/.test(G.act?.label)) { press('e'); T = null; } else if (T) { if (walk(o, T.x)) { h.vx = 0; const a = G.act; if (a && !a.label.includes('closed')) { if (!/Eat|Look at the broken/.test(a.label) || G.step === 'feed') press('e'); } else o.wait += D; } }
           else if (G.act?.label === 'Eat and drink') press('e'); else { o.wait += D; if (G.track && QUESTS[G.track]?.beat && G.inside) press('e'); }
         }
       }

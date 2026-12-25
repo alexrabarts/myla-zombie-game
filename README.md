@@ -10,6 +10,8 @@ A cartoon browser game about a magical world. You walk and jump in 2D, and you t
 
 **Weapons and armour.** Nine weapons, from fists to a bubble blaster, a boomerang and a rainbow wand. Three kinds of armour give you blue shields, which take a hit before your hearts do and come back slowly (Z).
 
+**Midnight Soup.** Your pet writes a mission in its little book. The zombies break your house because they are hungry, so you cook for them. Ask Hazel for apples, beat the Zombie King and look in his pockets for carrots, and find Bea at her picnic. Then beat the slime blobs and their king, and take some royal slime. After that a pot of soup stands next to your house, and the zombies break less of it.
+
 **The story.** Mend the broken house for the mayor. Then collect 5 map pieces: from the elves, the fairies, the deer people, the good monsters, and one for finding 10 lost people. The lost people bring the old chapters with them: the market, the sleepover, the window and the big fight. The full map shows the way to the wizard who makes the zombies. Beat the wizard, run home from the giant, and the world is safe.
 
 **Things to do.** 11 more missions, 3 new jobs each day on the notice board (one after the other), houses to mend with wood, nails and a hammer, and 7 shops. Every shop likes different things and pays more for them, so elf things sell well to fairies. You get hungry, so eat fruit or buy a snack.
@@ -44,6 +46,7 @@ On a tablet: slide the left thumb to walk (further to run), tap or hold Punch to
 - `js/folk.js`: elves, fairies, animals and the wizard, their houses, the shops inside, and the things you carry.
 - `js/world.js`: the places, the people, missions, shops, the clock, the map and the wizard's fight. Most text and prices are here.
 - `js/defence.js`: the damage to your house each night, what protects it, and the armour.
+- `js/soup.js`: the Midnight Soup mission.
 - `js/house.js`: the market, the food, the inside of the house, the sleepover and the window scene.
 - `js/run.js`: the 3D roads and the run home. `js/run-art.js`: everybody seen from behind, the roads and the things in the way.
 - `js/net.js`: playing with a friend. `js/vendor/peerjs.min.js` loads only when somebody uses it.
@@ -57,6 +60,7 @@ On a tablet: slide the left thumb to walk (further to run), tap or hold Punch to
 - `test/speed.js`: the picture size on slow devices, and painting ahead on the title screen.
 - `test/tablet.js`: typing, two-finger taps, and handing in the baby bunny by day, at dusk and at night.
 - `test/home-defence.js`: the damage each night, mending, the guards, the armour and every weapon.
+- `test/soup.js`: the Midnight Soup mission, step by step.
 - `test/together*.js`: two copies of the game in one page, joined by a real room code.
 
 The talking uses the best female voice on the device, so it sounds different on an iPad and on a Windows computer. It never uses an online voice, because that would send what a child types to a company.

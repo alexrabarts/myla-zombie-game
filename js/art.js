@@ -251,15 +251,15 @@ function drawPet(c, kind, ph, moving, mood, atk = 0, t = 0) {
 }
 
 /* ---------- monsters (chapter two) ---------- */
-const MONSTER_COLS = { blob: ['#4fd6b0', '#ff84c4', '#8fd84a'], furry: ['#7a6cff', '#ff9a4a', '#4db8e8'], bat: ['#9a5ce0', '#e0588f', '#5a78e0'], beast: ['#b0408f'] };
+const MONSTER_COLS = { blob: ['#4fd6b0', '#ff84c4', '#8fd84a'], furry: ['#7a6cff', '#ff9a4a', '#4db8e8'], slime: ['#8fd84a'], bat: ['#9a5ce0', '#e0588f', '#5a78e0'], beast: ['#b0408f'] };
 // how: '' while walking, 'wind' before it strikes, 'stun' when hit, 'ko' when beaten.
 function drawMonster(c, kind, col, ph, t, how = '') {
   if (kind === 'wizard') return drawWizard(c, ph, t, how); const up = how === 'wind' ? 1 : 0, d = '#2b1c46';
   const E = (x, y, r, iris) => { if (how === 'ko' || how === 'stun') { for (const k of [-1, 1]) line(c, d, 2.6, [[x - r * .6, y - r * .6 * k], [x + r * .6, y + r * .6 * k]]); } else { circ(c, x, y, r * 1.18); fill(c, sh(col, -.4)); eye(c, x, y, r, iris, r * .22); } };
   const fang = (x, y, h, w = 4) => { poly(c, [[x - w, y], [x + w, y], [x, y + h]]); fill(c, '#fff6d0'); };
   c.save();
-  if (kind === 'blob') {
-    const q = sin(ph * 2) * .09; c.scale(1 + q, 1 - q);
+  if (kind === 'blob' || kind === 'slime') {
+    const q = sin(ph * 2) * .09; c.scale(1 + q, 1 - q); if (kind === 'slime') { c.save(); c.translate(0, 21); drawHat(c, 'crown'); c.restore(); }
     for (const [x, a] of [[-12, -.3], [14, .3]]) { line(c, sh(col, -.6), 7, [[x, -64], [x + a * 20, -84, x + a * 44 + sin(t * 5 + x) * 3, -90]]); line(c, col, 4, [[x, -64], [x + a * 20, -84, x + a * 44 + sin(t * 5 + x) * 3, -90]]); circ(c, x + a * 44 + sin(t * 5 + x) * 3, -91, 5.5); paint(c, '#ffe27a', x + a * 44 - 5, -96, 11, 11, 1.6); }
     for (const k of [-1, 1]) { const P = [[k * 24, -34], [k * 40, -34 - up * 20, k * 42, -22 - up * 44]]; line(c, sh(col, -.65), 14, P); line(c, col, 10, P); }
     soft(c, [[-34, 4], [-38, -28], [-24, -66], [0, -78], [24, -66], [38, -28], [34, 4], [18, -2], [6, 6], [-8, -2], [-20, 6]]); paint(c, col, -34, -74, 68, 76, 2.4);
