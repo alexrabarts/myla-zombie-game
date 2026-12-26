@@ -54,6 +54,7 @@ On a tablet: slide the left thumb to walk (further to run), tap or hold Punch to
 - `test/story.js`: a bot that plays the whole story and every mission with every pet, by following only the arrow and the E button.
 - `test/run-home.js`: a bot that runs home with every pet, each rule of the run, and every road between two places.
 - `test/house-door.js`: going in and out of the house leaves the hiding people alone.
+- `test/followers.js`: the pet, the people you saved and the baby bunny always come down after a jump, in every place.
 - `test/double-jump.js`: a second press in the air lifts you once more, and only once.
 - `test/voice.js`: the game picks a female voice on an iPad, a Mac, Windows and Android.
 - `test/unlock.js`: missions open one at a time in each place, and never run out early.

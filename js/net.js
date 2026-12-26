@@ -127,7 +127,7 @@ function netTick(now, dt) {
   if (!net.on) { if (!net.guest && net.ready && settledDown()) { net.ready = false; send({ k: 'world', id: G.id, name: G.name, look: G.look, pet: G.pet, chapter: G.chapter, step: G.step, beaten: G.beaten, saved: following().map(p => p.id), fed: G.fed, house: G.house, wear: G.wear, guard: G.guard, lap: G.lap, q: G.q, broken: G.broken, day: G.day, clock: G.clock, area: G.area, track: G.track }); } return; }
   const h = mate.hero, p = mate.pet, k = min(1, dt * 16); if (Number.isFinite(h.tx)) { h.x += (h.tx - h.x) * k; h.y += (h.ty - h.y) * k; p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k; }
   h.ph += abs(h.vx) * dt * .036; p.ph += p.sp * dt * .04; h.atk = max(0, h.atk - dt * 4.2); h.spin = max(0, (h.spin || 0) - dt * 2.4); p.atk = max(0, p.atk - dt * 3); h.inv = max(0, h.inv - dt); p.inv = max(0, p.inv - dt); if (mate.say && (mate.say.t -= dt) <= 0) mate.say = null;
-  const T = mate.trail, l = T[0]; if (!mate.inside && (!l || Math.hypot(l.x - h.x, l.y - h.y) > 5)) { T.unshift({ x: h.x, y: h.y }); if (T.length > 170) T.pop(); }
+  if (!mate.inside) leaveTrail(mate.trail, h, dt);
   if (G.step === 'feed' && !G.scene) checkFed();
   if (mate.run) mate.run.s += mate.run.v * dt;
   if (now - net.sent < 50) return; net.sent = now; net.n++; const e = G.hero, q = G.petE;
@@ -139,7 +139,7 @@ function netTick(now, dt) {
 /* ---------- drawing your friend ---------- */
 function drawMate(at, shadow, lamp, pillowIn) {
   const h = mate.hero, p = mate.pet, won = mode === 'won', x = won ? HOME - 82 : h.x, y = won ? 0 : h.y;
-  if (!won) { shadow(p.x, p.y, 24); at(p.x, p.y - (p.hp > 0 ? 0 : 14), p.face, p.hp > 0 ? .92 : .8, () => drawPet(fg, mate.kind, p.ph * 3.2, p.sp > 24, p.hp > 0 ? '' : 'dizzy', p.atk, time + 1)); }
+  if (!won) { shadow(p.x, p.y, 24); drawFollower(at, p, p.y - (p.hp > 0 ? 0 : 14), p.hp > 0 ? .92 : .8, () => drawPet(fg, mate.kind, p.ph * 3.2, p.sp > 24, p.hp > 0 ? '' : 'dizzy', p.atk, time + 1)); }
   if (pillowIn || mate.eat) { shadow(x, y, 21); at(x, y, h.face, 1, () => drawPerson(fg, mate.look, pillowIn ? { ...cheerPose(time + 2), ra: [1.6 + sin(time * 10 + 2) * 1.1, 2] } : { ...idlePose(time), ra: [1.5, 2.5 + sin(time * 9) * .22], mood: 'happy' }, pillowIn || (c => { c.translate(4, -6); c.scale(.62, .62); drawFood(c, mate.eat); }))); }
   else if (won || !(h.inv > 0 && !h.down && floor(time * 14) % 2)) drawHero({ ...h, x, y, ...(won ? { atk: 0, down: 0, face: 1 } : {}) }, mate.look, at, shadow, won, false);
   lamp(x, y - 60, 200, '#ffe2b8', .4); if (won) return;

@@ -336,11 +336,12 @@ function drawThings(spr, vis, orb, at) {
 }
 function badge(x, y, ready) { ui.save(); circ(ui, x, y, 19); paint(ui, ready ? '#7df0c0' : '#ffd45e', x - 19, y - 19, 38, 38, 3); ui.textAlign = 'center'; ui.font = '900 28px "Arial Rounded MT Bold", system-ui, sans-serif'; ui.fillStyle = '#2a1650'; ui.fillText(ready ? '★' : '!', x, y + 10); ui.restore(); }
 // The lost baby bunny hops along behind whoever found it, until Mrs Hop has him back.
-const kid = { x: 0, y: 0, face: 1 };
-function drawBaby(at, shadow) {
-  const L = net.guest && mateHere() && !mate.inside ? mate.hero : G.hero, tx = L.x - L.face * 118, d = tx - kid.x; if (abs(d) > 500) { kid.x = tx; kid.y = L.y; } const go = abs(d) > 6; kid.x += d * .09; kid.y += (L.y - kid.y) * .2; if (go) kid.face = Math.sign(d);
-  shadow(kid.x, kid.y, 14); at(kid.x, kid.y - (go ? abs(sin(time * 11)) * 12 : 0), kid.face, .5, () => drawPet(fg, 'bunny', 0, false, 'happy'));
+const kid = { x: 0, y: 0, face: 1, vy: 0 };
+function updateBaby(dt) {
+  const L = net.guest && mateHere() && !mate.inside ? mate.hero : G.hero, tx = L.x - L.face * 118, d = tx - kid.x; if (abs(d) > 500) { kid.x = tx; kid.y = min(0, L.y); kid.vy = 0; } else kid.x += d * min(1, dt * 5.6);
+  kid.go = abs(d) > 6; if (kid.go) kid.face = Math.sign(d); if (kid.ground && !L.ground && L.vy < -200) hop(kid, L.y - L.vy * L.vy / 2 / GRAV); fall(kid, L.y, dt, G.inside);
 }
+function drawBaby(at, shadow) { shadow(kid.x, kid.y, 14); drawFollower(at, kid, kid.y - (kid.go && kid.ground ? abs(sin(time * 11)) * 12 : 0), .5, () => drawPet(fg, 'bunny', 0, false, 'happy')); }
 function drawFolks(vis, at, shadow, orb, night) {
   for (const f of G.folk) {
     if (f.in && vis(f.door) && waiting(f.n)) badge(f.door, -190 + sin(time * 4) * 4, true); if (f.in || !vis(f.x)) continue; const L = f.n.look, k = L.small || .96, fly = L.wings ? -26 + sin(time * 2.2 + f.x) * 8 : 0, walk = f.sp > 12, t = time + f.n.x; shadow(f.x, 0, 20); const pose = f.scared && !walk ? scaredPose(t) : walk ? (L.wings ? { ...jumpPose(0), tilt: .1 } : walkPose(f.ph, f.sp > 100 ? 1.2 : .8)) : { ...idlePose(t), mood: t % 9 < 5 ? 'happy' : '', blink: t % 3.7 < .13 };

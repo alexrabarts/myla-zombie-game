@@ -55,3 +55,7 @@ Midnight Soup (25 December 2026): "your pet in the game writes down the mission"
 - The kings and the blobs come from `updateSoup()`, on the device that runs the zombies. They come back until they are beaten. `tired` keeps the hearts a king had left, so each try helps. The first version had 60 hearts and no memory, and four of the five test games could not finish it early.
 - Bea lives in the town. She is in the Elf Woods only during her step (the getters in `FOLK`), so her own mission stays in the town.
 - `FOE_KINDS` in `js/net.js` is a list of positions: add a new kind at the end.
+
+Followers (26 December 2026): "often the animal followers end up stuck in the air. make sure they all have their own physics and land". They used to copy old points of your path, height included, so they stayed in the air when you stopped.
+- `follow()` takes only the direction and the reason to jump from the path (`G.trail`, `mate.trail`). `fall()` alone sets the height, so nobody can hang in the air. Every new follower must go through `fall()`.
+- A follower who misses a raft floats in a swimming ring (`drawFollower`). A raft that carries you adds no footsteps, or the followers replay your last jump again and again.

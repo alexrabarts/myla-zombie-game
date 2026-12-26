@@ -179,6 +179,38 @@ function moveHero(e, dt) {
   if (!overSea(e.x) && e.y >= 0) { e.y = 0; e.vy = 0; e.ground = true; e.safe = [clamp(e.x, 60, e.x < SEA0 ? SEA0 - 60 : WORLD), 0]; }
   if (!e.ground) e.pad = null;
 }
+// Everybody who follows you has a weight of their own. They walk where you walked and jump where you jumped,
+// but they always come down: on the ground, on a ledge, on a raft, or into the water with a swimming ring.
+const SWIM_Y = 16, afloat = e => !G.inside && overSea(e.x) && e.y > 8;
+const hop = (e, top) => { e.vy = -Math.sqrt(2 * GRAV * max(24, e.y - top + 12)); e.ground = false; };
+function fall(e, goal, dt, room) { // goal: how high they want to be, so they can drop from a ledge
+  const py = e.y; e.vy = (e.vy || 0) + GRAV * dt; e.y += e.vy * dt; e.ground = false; e.pad = null; const land = y => { e.y = y; e.vy = 0; e.ground = true; e.twice = false; };
+  if (!room && e.vy >= 0) {
+    for (const l of STATIC) if (goal <= l.y + 20 && abs(e.x - l.x) < l.w / 2 + 8 && py <= l.y + 1 && e.y >= l.y) land(l.y);
+    for (const p of PADS) if (abs(e.x - p.x) < p.w / 2 + 10 && py <= p.y + 9 && e.y >= p.y) { land(p.y); e.pad = p; }
+  }
+  const low = !room && overSea(e.x) ? SWIM_Y : 0; if (e.y >= low) { if (low && e.vy > 200) burst(e.x, 6, 10, ['#d5f6ff', '#8fe0ff'], 220, false); land(low); }
+}
+function leaveTrail(T, h, dt) {
+  const l = T[0], ride = h.ground && overSea(h.x) && abs(h.vx) < 30; // a raft that carries you is not a footstep
+  if (l && l.air === !h.ground && (ride && abs(l.x - h.x) < 40 || Math.hypot(l.x - h.x, l.y - h.y) <= 5)) { if (ride) { l.x = h.x; l.y = h.y; } T.still = (T.still || 0) + dt; return; }
+  T.unshift({ x: h.x, y: h.y, air: !h.ground }); T.still = 0; if (T.length > 170) T.pop();
+}
+function follow(e, i, T, lead, dt, room) {
+  let j = min(T.length - 1, i); const rest = T.still > .2; if (rest && lead.ground) while (j > 0 && T[j].air && overSea(T[j].x)) j--; // nobody waits over the water: come to where you landed
+  const q = T[j] || lead, ox = e.x; e.x += rest && e.pad && q === e.to ? e.pad.vx * dt : (q.x - e.x) * min(1, dt * 14);
+  if (q !== e.to) { // a new footstep: does the way go up from here?
+    e.to = q; let top = q.y; for (let k = j - 1; k >= 0 && T[k].air; k--) top = min(top, T[k].y);
+    if (top < e.y - (q.air ? 30 : 11)) { if (e.ground) hop(e, top); else if (e.vy < 0) e.vy = min(e.vy, -Math.sqrt(2 * GRAV * (e.y - top + 12))); else if (q.air && !e.twice) { e.twice = true; hop(e, top); } }
+  }
+  fall(e, q.y, dt, room); const v = (e.x - ox) / dt; e.sp = abs(v); if (e.sp > 24) e.face = Math.sign(v); e.ph += e.sp * dt * .04;
+}
+// Draws somebody who follows you; in the water they sit in a swimming ring.
+function drawFollower(at, e, y, s, draw) {
+  if (!afloat(e)) return at(e.x, y, e.face, s, draw);
+  const w = 6 + sin(time * 3 + e.x * .02) * 2.5, ring = (a, b) => { for (const [col, lw, dash] of [['#7a1f3c', 15, []], ['#ff5f6d', 11, []], ['#fff6e8', 11, [13, 13]]]) { fg.strokeStyle = col; fg.lineWidth = lw * s; fg.setLineDash(dash.map(d => d * s)); fg.lineCap = 'butt'; fg.beginPath(); fg.ellipse(e.x, w, 36 * s, 10 * s, 0, a, b); fg.stroke(); } fg.setLineDash([]); };
+  ring(PI, TAU); fg.save(); fg.beginPath(); fg.rect(e.x - 120, w - 260, 240, 260 + 4 * s); fg.clip(); at(e.x, w + 32 * s, e.face, s, draw); fg.restore(); ring(0, PI);
+}
 function splash() {
   const h = G.hero; sfx.splash(); burst(h.x, 6, 34, ['#d5f6ff', '#8fe0ff'], 380, false); h.inv = 0; const s = h.safe; hurt(h, 1, true); if (mode !== 'play') return;
   h.x = s[0]; h.y = s[1] - 90; h.vx = h.vy = 0; h.inv = 2; once('swim', 'Splash! Jump from pad to pad. The rafts move, so wait for them.');
@@ -277,10 +309,8 @@ function update(dt) {
     }
     moveHero(h, dt); if (keys.p && (touchOn || WEAPONS[G.weapon].shot)) attack(); if (h.y > 46) splash(); if (!running()) return;
   }
-  // The pet and the saved people walk in your footsteps, so they can follow you over the water.
-  const T = G.trail, l = T[0]; if (!l || Math.hypot(l.x - h.x, l.y - h.y) > 5) { T.unshift({ x: h.x, y: h.y, f: h.face }); if (T.length > 170) T.pop(); }
-  const follow = (e, i, T = G.trail) => { const q = T[min(T.length - 1, i)] || (T === G.trail ? h : mate.hero), ox = e.x, k = min(1, dt * 14); e.x += (q.x - e.x) * k; e.y += (q.y - e.y) * k; const v = (e.x - ox) / dt; e.sp = abs(v); if (e.sp > 24) e.face = Math.sign(v); e.ph += e.sp * dt * .04; };
-  follow(pet, 11); let n = 0, m = 0; if (mate) for (const p of G.people) if (p.state === 'follow' && p.by) if (!mateHere()) p.state = 'home'; else follow(p, 21 + 10 * m++, mate.trail); for (const p of G.people) if (p.state === 'follow' && !p.by && !G.inside) follow(p, 21 + 10 * n++);
+  // The pet and the saved people walk in your footsteps, each with their own weight.
+  leaveTrail(G.trail, h, dt); follow(pet, 11, G.trail, h, dt, G.inside); let n = 0, m = 0; if (mate) for (const p of G.people) if (p.state === 'follow' && p.by) if (!mateHere()) p.state = 'home'; else follow(p, 21 + 10 * m++, mate.trail, mate.hero, dt); for (const p of G.people) if (p.state === 'follow' && !p.by && !G.inside) follow(p, 21 + 10 * n++, G.trail, h, dt); if (has('baby')) updateBaby(dt);
   const A = PET_ATK[G.pet];
   if (!G.inside && pet.hp > 0 && pet.cd <= 0) { const z = G.zombies.filter(z => z.state !== 'ko' && abs(z.x - pet.x) < A.r && abs(z.y - pet.y) < 110).sort((a, b) => abs(a.x - pet.x) - abs(b.x - pet.x))[0];
     if (z) { pet.cd = A.cd / (1 + G.ups.pet * .12); pet.atk = 1; pet.face = Math.sign(z.x - pet.x) || 1; const dmg = A.dmg * (1 + G.ups.pet * .4); if (A.shot) { sfx.shoot(); const a = Math.atan2(z.y - 45 - (pet.y - 46), z.x - pet.x); shoot({ x: pet.x + pet.face * 26, y: pet.y - 46, vx: cos(a) * 560, vy: sin(a) * 560, kind: A.shot, dmg, t: 1.1 }); } else { G.shake = max(G.shake, 4); for (const q of G.zombies) if (q.state !== 'ko' && (q.x - pet.x) * pet.face > -30 && abs(q.x - pet.x) < A.r) hit(q, dmg, pet.face); } } }
@@ -343,14 +373,14 @@ function render(dt) {
   for (const p of PADS) if (vis(p.x)) spr(padSprite(p.type, p.w), p.x, p.y);
 
   // characters
-  if (!making && !show) for (const p of G.people) if (vis(p.x) && (won || p.state === 'follow' || (p.state === 'hiding' && p.area === AREA))) { const hid = p.state === 'hiding', air = !hid && p.sp > 24 && overSea(p.x) && p.y < -16; if (!hid) shadow(p.x, p.y, 20); at(p.x, p.y, p.face, .94, () => drawPerson(fg, p.look, hid ? scaredPose(time + p.id) : won ? cheerPose(time + p.id) : { ...(air ? jumpPose(0) : p.sp > 24 ? walkPose(p.ph) : idlePose(time + p.id)), mood: 'happy' })); orb(li, p.x, p.y - 50, 130, '#ffd9a0', .4 * night); if (hid && (time + p.id * .7) % 3 < 1.9) bubble(p.x, p.y - 122, 'Help!'); }
+  if (!making && !show) for (const p of G.people) if (vis(p.x) && (won || p.state === 'follow' || (p.state === 'hiding' && p.area === AREA))) { const hid = p.state === 'hiding', air = !hid && p.ground === false; if (!hid) shadow(p.x, p.y, 20); drawFollower(at, p, p.y, .94, () => drawPerson(fg, p.look, hid ? scaredPose(time + p.id) : won ? cheerPose(time + p.id) : { ...(air ? jumpPose(0) : p.sp > 24 ? walkPose(p.ph) : idlePose(time + p.id)), mood: 'happy' })); orb(li, p.x, p.y - 50, 130, '#ffd9a0', .4 * night); if (hid && (time + p.id * .7) % 3 < 1.9) bubble(p.x, p.y - 122, 'Help!'); }
   if (!making && !show && !won) drawFolks(vis, at, shadow, orb, night);
   for (const q of G.zombies) if (!making && !show && vis(q.x)) { drawZombie(q, at, shadow, orb, lamp); if (q.trap > 0 && q.state !== 'ko') at(q.x, q.y - 48 * q.size, 1, q.size, () => drawBubble(fg, 62)); }
   if (show) { for (let i = 0; i < 3; i++) { const x = HOME - 760 + ((time * 34 + i * 560) % 1500), a = level > 3 ? 0 : 1; if (a) at(x, 0, 1, 1, () => drawPerson(fg, zombieLook(i + 3), zombiePose(time * 3 + i, time + i))); if (a) { orb(gw, x + 8, -70, 26, '#fff080', .7 * night); } } }
   const hero = making ? { ...h, x: HX, y: 0, face: 1, atk: 0, vx: 0, ground: true, inv: 0, hp: 5, down: 0 } : h, pet = making ? { ...G.petE, x: HX + 84, y: 0, face: 1, sp: 0, atk: max(0, sin(time * 2.2) - .4) * .8, hp: 3, inv: 0 } : G.petE, kind = making ? petPick : G.pet;
   if (mate && !show && !making && (won || (mateHere() && !mate.inside)) && (won || vis(mate.hero.x))) drawMate(at, shadow, lamp);
   if (!show) {
-    if (!(pet.inv > 0 && pet.hp > 0 && floor(time * 14) % 2)) { shadow(pet.x, pet.y, 24); if (pet.hp > 0) at(pet.x, pet.y - (won ? abs(sin(time * 7)) * 14 : 0), pet.face, .92, () => drawPet(fg, kind, pet.ph * 3.2, pet.sp > 24, won ? 'happy' : '', pet.atk, time)); else { const y = pet.y - 14 + sin(time * 2) * 5; at(pet.x, y, pet.face, .8, () => drawPet(fg, kind, 0, false, 'dizzy', 0, time)); fg.globalAlpha = .3; circ(fg, pet.x, y - 28, 46); fill(fg, '#a8e4ff'); fg.globalAlpha = .9; fg.strokeStyle = '#e8fbff'; fg.lineWidth = 2; fg.stroke(); shine(fg, pet.x, y - 28, 38, PI * 1.1, PI * 1.4, 4); fg.globalAlpha = 1; } }
+    if (!(pet.inv > 0 && pet.hp > 0 && floor(time * 14) % 2)) { shadow(pet.x, pet.y, 24); if (pet.hp > 0) drawFollower(at, pet, pet.y - (won ? abs(sin(time * 7)) * 14 : 0), .92, () => drawPet(fg, kind, pet.ph * 3.2, pet.sp > 24, won ? 'happy' : '', pet.atk, time)); else { const y = pet.y - 14 + sin(time * 2) * 5; at(pet.x, y, pet.face, .8, () => drawPet(fg, kind, 0, false, 'dizzy', 0, time)); fg.globalAlpha = .3; circ(fg, pet.x, y - 28, 46); fill(fg, '#a8e4ff'); fg.globalAlpha = .9; fg.strokeStyle = '#e8fbff'; fg.lineWidth = 2; fg.stroke(); shine(fg, pet.x, y - 28, 38, PI * 1.1, PI * 1.4, 4); fg.globalAlpha = 1; } }
     if (kind === 'cat' && pet.hp > 0) lamp(pet.x + pet.face * 32, pet.y - 58, 80, '#ffe27a', .5); orb(li, pet.x, pet.y - 40, 170, '#cfe0ff', .35 * night);
     if (!making && !won && has('baby')) drawBaby(at, shadow);
     if (h.down > 0 && !making) { gw.globalAlpha = .5 * sin(clamp(h.down / 2.6) * PI); const g = gw.createLinearGradient(0, -700, 0, 0); g.addColorStop(0, '#ffe27a00'); g.addColorStop(1, '#ffe9a8'); gw.fillStyle = g; gw.fillRect(h.x - 44, h.y - 700, 88, 700); lamp(h.x, h.y - 40, 260, '#ffe27a'); }
